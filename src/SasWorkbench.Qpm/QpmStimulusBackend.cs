@@ -70,10 +70,6 @@ public sealed partial class QpmStimulusBackend(
     {
         switch (step)
         {
-            case SettleStep:
-                Machine.Settle();
-                return;
-
             case InsertBillStep bill:
                 Machine.InsertNote(bill.Cents);
                 return;

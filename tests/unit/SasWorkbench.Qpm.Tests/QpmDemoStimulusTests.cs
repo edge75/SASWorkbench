@@ -392,6 +392,9 @@ public class QpmDemoStimulusTests
         /// <summary>Payloads by command.</summary>
         public Dictionary<byte, byte[]> Replies { get; } = [];
 
+        /// <summary>Every long poll asked, in order, with its data.</summary>
+        public List<(byte Command, byte[] Data)> Asked { get; } = [];
+
         public long Mark() => ++_sequence;
 
         public ExceptionReport? ExceptionAfter(byte code, long mark, TimeSpan within) =>
@@ -399,6 +402,7 @@ public class QpmDemoStimulusTests
 
         public LongPollResult Ask(byte command, byte[] data)
         {
+            Asked.Add((command, data));
             if (!Replies.TryGetValue(command, out byte[]? payload))
                 return new LongPollResult(command, SasChannel.One, LongPollOutcome.Silent, [], TimeSpan.Zero);
 

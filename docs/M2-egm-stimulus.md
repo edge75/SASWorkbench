@@ -82,6 +82,11 @@ power-up, and a cold start believes several are, can only be shut by opening and
 again. That puts real door exceptions on the wire, and a test that had not asked for them
 would be right to be surprised.
 
+On the demo it first clears the money a failed case may have left: an unread ticket record, an
+open hand pay (read with `$1B`, then the reset keyswitch) and a printer still withdrawn as the
+cash-out device. See `docs/M9-demo-stimuli.md`. `sasctl qpm settle` has no host, so it still only
+cycles the doors and the acceptor.
+
 `host forget exceptions` waits for the machine to stop reporting, then leaves everything so
 far out of the assertions that follow. The waiting is the point: a machine reports one
 exception per poll, so when settling ends most of what it caused is still queued inside the
