@@ -158,8 +158,8 @@ test "11.11 a global broadcast acknowledges an event" {
 
   # The broadcast twice, which no machine answers, then the identification poll twice: slot door
   # closed, so the broadcasts acknowledged the first exception.
-  host send lp 7F data 06152031103000 to 00
-  host send lp 7F data 06152031103000 to 00
+  host send lp 7F data clock+2d to 00
+  host send lp 7F data clock+2d to 00
   host send lp 1F draws event slot_door_closed
   host send lp 1F draws event slot_door_closed
 
@@ -168,8 +168,8 @@ test "11.11 a global broadcast acknowledges an event" {
   host send gp draws event change_lamp_on
 
   # Two broadcasts and two general polls: change lamp off, twice.
-  host send lp 7F data 06152031103000 to 00
-  host send lp 7F data 06152031103000 to 00
+  host send lp 7F data clock+2d to 00
+  host send lp 7F data clock+2d to 00
   host send gp draws event change_lamp_off
   host send gp draws event change_lamp_off
 
@@ -177,7 +177,7 @@ test "11.11 a global broadcast acknowledges an event" {
   host send gp draws event nothing
   host poll every 200ms
 
-  note "The broadcast is the date and time long poll sent to 00, as in 3.19; it sets the machine's clock to June 15 2031, hence destructive: set it back when the case is done."
+  note "The broadcast is the date and time long poll sent to 00, as in 3.19; it sets the machine's clock to the day after tomorrow, hence destructive; the host puts the real time back when the case ends."
 }
 
 test "11.12 a power cycle does not clear a final refusal" {

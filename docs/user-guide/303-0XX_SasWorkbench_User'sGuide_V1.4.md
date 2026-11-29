@@ -1101,6 +1101,16 @@ change the machine:
   `stimulus.real_time_events`;
 - the tests on ticket redemption send `$71`, but only if the run offers `stimulus.ticket`.
 
+The tests that set the machine's clock with `$7F` (3.8, 3.19, 5.16 and 11.11) send today plus two or
+three days at 12:00:00, never a fixed date. When each of them ends, on a failure or a cancelled run
+too, the host sets the real time back with `$7F` and reads it back with `$7E`, and the run prints
+`clock restored to ...`. The host never changes this computer's own clock. If it cannot put the
+machine's clock back, for example because the link is gone or the machine is at address 0, the case
+ends in error with `clock NOT restored`, and the run repeats it at the end with the real time. Set the
+machine's clock by hand; if the machine runs on this computer, run `w32tm /resync` as administrator.
+The first Ctrl+C stops a run after the current step and still puts the clock back; a second Ctrl+C
+stops at once and does not.
+
 Before a run on a board, list the tests with `--list`, then read in the scripts which commands they
 send: `--list` shows the tests, not the commands.
 
@@ -2932,6 +2942,7 @@ before `host forget exceptions`: if the link is not up, the step fails with
 | Statement | Example |
 | --- | --- |
 | `host send lp <hh> [data <hex>] [to <hh>] [when <capability> == <value>]` | `host send lp 0E data 01` |
+| `host send lp 7F data clock+<n>d [to <hh>]` | `host send lp 7F data clock+2d to 00` |
 | `host send lp <hh> with <field>=<value> ... [to <hh>] [when <capability> == <value>]` | `host send lp A0 with game_number=0` |
 | `host send gp [draws <exception>\|nothing\|silence] [to <hh>]` | `host send gp draws slot_door_opened` |
 | `host send gp draws [event\|bare] <exception>\|any [or silence]` | `host send gp draws bare slot_door_opened` |
@@ -3106,6 +3117,7 @@ test, before every stimulus step and at every change of channel or machine.
 | `host expect field <field> of event <exception> <op> <value> [within <d>]` | `host expect field country_code of event bill_accepted == 37 within 5s` |
 | `host remember field <field> [of lp <hh>] as <name>` | `host remember field meters[0].value as played_before` |
 | `host expect field <field> [of lp <hh>] <op> saved.<name> [+\|- <n>]` | `host expect field meters[0].value == saved.played_before + 4` |
+| `host expect field <field> of lp 7E <op> clock+<n>d.<field> [+\|- <n>]` | `host expect field day of lp 7E == clock+2d.day` |
 
 The operators are `==`, `!=`, `>=`, `<=`, `>` and `<`. A value is a number, `$hex`, a library name,
 `ticket.<field>`, `saved.<name>` or a text; a text is compared only with `==` and `!=`.

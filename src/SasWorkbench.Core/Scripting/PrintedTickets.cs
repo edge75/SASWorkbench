@@ -43,7 +43,8 @@ public sealed class PrintedTickets
     /// </summary>
     public PrintedTicket? Take(TimeSpan within, CancellationToken cancellation)
     {
-        var deadline = DateTime.UtcNow + within;
+        // A monotonic clock, because a case that sets the machine's clock may move this computer's (D65).
+        var waited = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
             foreach (PrintedTicket found in _wallet.Taken())
@@ -55,7 +56,7 @@ public sealed class PrintedTickets
                 return Current;
             }
 
-            if (DateTime.UtcNow >= deadline || cancellation.IsCancellationRequested)
+            if (waited.Elapsed >= within || cancellation.IsCancellationRequested)
                 return null;
 
             // The wallet is a directory, so noticing a new file means looking. A printer produces

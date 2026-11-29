@@ -24,7 +24,8 @@ public sealed partial class ManualPromptViewModel : ObservableObject, IDisposabl
 {
     private readonly DispatcherTimer _countdown;
     private TaskCompletionSource<PromptAnswer>? _reply;
-    private DateTimeOffset _until;
+    // Monotonic, because a case that sets the machine's clock may move this computer's (D65).
+    private long _until;
 
     public ManualPromptViewModel()
     {
@@ -59,7 +60,7 @@ public sealed partial class ManualPromptViewModel : ObservableObject, IDisposabl
         // to be single-valued, or the run and the screen would disagree about what happened.
         var settled = new TaskCompletionSource<PromptAnswer>(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        DateTimeOffset until = DateTimeOffset.UtcNow + deadline;
+        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(deadline.TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
 
         Dispatcher.UIThread.Post(() =>
         {
@@ -115,7 +116,7 @@ public sealed partial class ManualPromptViewModel : ObservableObject, IDisposabl
         if (!IsAsking)
             return;
 
-        TimeSpan left = _until - DateTimeOffset.UtcNow;
+        TimeSpan left = System.Diagnostics.Stopwatch.GetElapsedTime(System.Diagnostics.Stopwatch.GetTimestamp(), _until);
         Remaining = left > TimeSpan.Zero ? $"{left.TotalSeconds:F0}s left" : "giving up";
     }
 }

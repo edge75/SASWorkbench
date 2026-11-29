@@ -121,6 +121,9 @@ public sealed partial class ScriptRunner
     // A refusal that ends the case, handed from the step to the loop that blocks what follows.
     private string? _endedByRefusal;
 
+    // Stops a case between steps, so a cancelled run still puts the machine's clock back.
+    private CancellationToken _cancel;
+
     public ScriptRunner(ScriptRunnerOptions? options = null)
     {
         _options = options ?? new ScriptRunnerOptions();
@@ -138,6 +141,7 @@ public sealed partial class ScriptRunner
         var results = new List<TestOutcome>();
         var provenance = new List<RunProvenance>();
         CapabilitySet capabilities = CapabilityProbe.Baseline();
+        _cancel = cancel;
 
         foreach (ScriptDocument document in documents)
         {
@@ -560,7 +564,8 @@ public sealed partial class ScriptRunner
         var window = new LastStimulus();
         var answered = new AnsweredPolls();
         var printed = new PrintedTickets(_options.WalletDirectory);
-        var saved = new SavedValues();
+        StartCaseClock();
+        var saved = new SavedValues(_clock);
 
         //  Everything already in the wallet belongs to whatever ran before this test.
         printed.Baseline();
@@ -617,102 +622,121 @@ public sealed partial class ScriptRunner
 
             RefreshBaselines(engine, hosts.Machine, test.WatchedMeters, baselines);
 
-            foreach (ScriptStep step in test.Steps)
+            try
             {
-                StepResult result = hosts.Blocked switch
+                foreach (ScriptStep step in test.Steps)
                 {
-                    { } blocked => new StepResult(step.Location, step.Describe(), Verdict.Skip,
-                        At: stopwatch.Elapsed, Reason: blocked),
-
-                    //  A connect naming a channel this case has no host on yet opens a second host
-                    //  on the same machine. Any other connect is the one already open.
-                    _ => step switch
+                    if (_cancel.IsCancellationRequested)
                     {
-                        ConnectStep another when !hosts.Has(another.Channel) =>
-                            OpenAnother(another, stopwatch.Elapsed),
+                        steps.Add(new StepResult(step.Location, step.Describe(), Verdict.Skip,
+                            At: stopwatch.Elapsed, Reason: "the run was cancelled"));
+                        break;
+                    }
 
-                        //  Moving takes the new machine's own baselines, because the move is the
-                        //  first step on it. Without that, a relative assertion after a move would
-                        //  measure against the machine the case had just left.
-                        UseChannelStep use => hosts.TryUse(use.Channel, out string? refusal)
-                            ? Moved(use, hosts, test, baselines, stopwatch.Elapsed)
-                            : Unavailable(use, stopwatch.Elapsed, refusal!),
+                    StepResult result = hosts.Blocked switch
+                    {
+                        { } blocked => new StepResult(step.Location, step.Describe(), Verdict.Skip,
+                            At: stopwatch.Elapsed, Reason: blocked),
 
-                        WarmUpStep warm => WarmUp(warm, connect, hosts, stopwatch.Elapsed),
+                        //  A connect naming a channel this case has no host on yet opens a second host
+                        //  on the same machine. Any other connect is the one already open.
+                        _ => step switch
+                        {
+                            ConnectStep another when !hosts.Has(another.Channel) =>
+                                OpenAnother(another, stopwatch.Elapsed),
 
-                        FollowAddressStep follow => Follow(follow, hosts, stopwatch.Elapsed),
+                            //  Moving takes the new machine's own baselines, because the move is the
+                            //  first step on it. Without that, a relative assertion after a move would
+                            //  measure against the machine the case had just left.
+                            UseChannelStep use => hosts.TryUse(use.Channel, out string? refusal)
+                                ? Moved(use, hosts, test, baselines, stopwatch.Elapsed)
+                                : Unavailable(use, stopwatch.Elapsed, refusal!),
 
-                        BroadcastStep broadcast => StartBroadcast(broadcast, hosts.Engine, broadcasts, stopwatch.Elapsed),
+                            WarmUpStep warm => WarmUp(warm, connect, hosts, stopwatch.Elapsed),
 
-                        StopBroadcastsStep stop => StopBroadcasts(stop, broadcasts, stopwatch.Elapsed),
+                            FollowAddressStep follow => Follow(follow, hosts, stopwatch.Elapsed),
 
-                        ExpectAnswerStep answer => ExpectAnswer(answer, hosts.Engine, hosts.Machine, stopwatch.Elapsed),
+                            BroadcastStep broadcast => StartBroadcast(broadcast, hosts.Engine, broadcasts, stopwatch.Elapsed),
 
-                        UseMachineStep onto =>
-                            hosts.TryUseMachine(onto.Address, out string? notPolled)
-                                ? Moved(onto, hosts, test, baselines, stopwatch.Elapsed)
-                                : Unavailable(onto, stopwatch.Elapsed, notPolled!),
+                            StopBroadcastsStep stop => StopBroadcasts(stop, broadcasts, stopwatch.Elapsed),
 
-                        SendLongPollStep { When: { } condition } held
-                            when !asked.Satisfies(condition, out string unmet) =>
-                            NotSent(held, condition, asked.Value(condition.Key),
-                                AskedReason(condition, unmet, answers), stopwatch.Elapsed),
+                            ExpectAnswerStep answer => ExpectAnswer(answer, hosts.Engine, hosts.Machine, stopwatch.Elapsed),
 
-                        //  A send names its machine, or takes the one the case moved to. On a round
-                        //  of more than one with neither, it is refused rather than sent to
-                        //  whichever machine the cycle had reached.
-                        SendLongPollStep send when send.To is null && hosts.Machine is null =>
-                            Unavailable(send, stopwatch.Elapsed,
-                                $"this host polls {hosts.Engine.Round.Count} machines and this "
-                                + "case has not said which one to send to. Add 'host machine "
-                                + $"<address>' before it, or 'to <address>' after it. It polls "
-                                + string.Join(", ", hosts.Engine.Round.Select(a => $"${a}")) + "."),
+                            UseMachineStep onto =>
+                                hosts.TryUseMachine(onto.Address, out string? notPolled)
+                                    ? Moved(onto, hosts, test, baselines, stopwatch.Elapsed)
+                                    : Unavailable(onto, stopwatch.Elapsed, notPolled!),
 
-                        SendGeneralPollStep poll when poll.To is null && hosts.Machine is null =>
-                            Unavailable(poll, stopwatch.Elapsed,
-                                $"this host polls {hosts.Engine.Round.Count} machines and this "
-                                + "case has not said which one to poll. Add 'host machine "
-                                + "<address>' before it, or 'to <address>' after it. It polls "
-                                + string.Join(", ", hosts.Engine.Round.Select(a => $"${a}")) + "."),
+                            SendLongPollStep { When: { } condition } held
+                                when !asked.Satisfies(condition, out string unmet) =>
+                                NotSent(held, condition, asked.Value(condition.Key),
+                                    AskedReason(condition, unmet, answers), stopwatch.Elapsed),
 
-                        SendGeneralPollStep poll =>
-                            RunStep(poll with { To = poll.To ?? hosts.Machine }, hosts.Engine,
-                                hosts.Machine, environment, exceptions, test, baselines, window,
-                                answered, printed, saved, stopwatch.Elapsed),
+                            //  A send names its machine, or takes the one the case moved to. On a round
+                            //  of more than one with neither, it is refused rather than sent to
+                            //  whichever machine the cycle had reached.
+                            SendLongPollStep send when send.To is null && hosts.Machine is null =>
+                                Unavailable(send, stopwatch.Elapsed,
+                                    $"this host polls {hosts.Engine.Round.Count} machines and this "
+                                    + "case has not said which one to send to. Add 'host machine "
+                                    + $"<address>' before it, or 'to <address>' after it. It polls "
+                                    + string.Join(", ", hosts.Engine.Round.Select(a => $"${a}")) + "."),
 
-                        SendLongPollStep send =>
-                            RunStep(send with { To = send.To ?? hosts.Machine }, hosts.Engine,
-                                hosts.Machine, environment, exceptions, test, baselines, window,
-                                answered, printed, saved, stopwatch.Elapsed),
+                            SendGeneralPollStep poll when poll.To is null && hosts.Machine is null =>
+                                Unavailable(poll, stopwatch.Elapsed,
+                                    $"this host polls {hosts.Engine.Round.Count} machines and this "
+                                    + "case has not said which one to poll. Add 'host machine "
+                                    + "<address>' before it, or 'to <address>' after it. It polls "
+                                    + string.Join(", ", hosts.Engine.Round.Select(a => $"${a}")) + "."),
 
-                        //  An exception on a round belongs to one machine, and a general poll is
-                        //  answered with a bare code that does not say which. A case that has not
-                        //  named one is refused rather than answered by any machine on the line —
-                        //  the same rule a send follows, for the same reason.
-                        ExpectExceptionStep or ExpectEventFieldStep or ForgetExceptionsStep
-                            when hosts.Machine is null && hosts.Engine.Round.Count > 1 =>
-                            Unavailable(step, stopwatch.Elapsed,
-                                $"this host polls {hosts.Engine.Round.Count} machines and this "
-                                + "case has not said which one's exceptions this is about. Add "
-                                + "'host machine <address>' before it. It polls "
-                                + string.Join(", ", hosts.Engine.Round.Select(a => $"${a}")) + "."),
+                            SendGeneralPollStep poll =>
+                                RunStep(poll with { To = poll.To ?? hosts.Machine }, hosts.Engine,
+                                    hosts.Machine, environment, exceptions, test, baselines, window,
+                                    answered, printed, saved, stopwatch.Elapsed),
 
-                        _ => RunStep(step, hosts.Engine, hosts.Machine, environment, exceptions,
-                            test, baselines, window, answered, printed, saved, stopwatch.Elapsed),
-                    },
-                };
+                            SendLongPollStep send =>
+                                RunStep(send with { To = send.To ?? hosts.Machine }, hosts.Engine,
+                                    hosts.Machine, environment, exceptions, test, baselines, window,
+                                    answered, printed, saved, stopwatch.Elapsed),
 
-                steps.Add(result);
-                Log.Step(result, hosts.Current, testBase, machine: hosts.Machine);
+                            //  An exception on a round belongs to one machine, and a general poll is
+                            //  answered with a bare code that does not say which. A case that has not
+                            //  named one is refused rather than answered by any machine on the line —
+                            //  the same rule a send follows, for the same reason.
+                            ExpectExceptionStep or ExpectEventFieldStep or ForgetExceptionsStep
+                                when hosts.Machine is null && hosts.Engine.Round.Count > 1 =>
+                                Unavailable(step, stopwatch.Elapsed,
+                                    $"this host polls {hosts.Engine.Round.Count} machines and this "
+                                    + "case has not said which one's exceptions this is about. Add "
+                                    + "'host machine <address>' before it. It polls "
+                                    + string.Join(", ", hosts.Engine.Round.Select(a => $"${a}")) + "."),
 
-                if (_endedByRefusal is { } refused)
-                {
-                    hosts.Block(refused);
-                    _endedByRefusal = null;
+                            _ => RunStep(step, hosts.Engine, hosts.Machine, environment, exceptions,
+                                test, baselines, window, answered, printed, saved, stopwatch.Elapsed),
+                        },
+                    };
+
+                    steps.Add(result);
+                    Log.Step(result, hosts.Current, testBase, machine: hosts.Machine);
+
+                    if (_endedByRefusal is { } refused)
+                    {
+                        hosts.Block(refused);
+                        _endedByRefusal = null;
+                    }
+
+                    if (result.Verdict == Verdict.Error)
+                        break;
                 }
-
-                if (result.Verdict == Verdict.Error)
-                    break;
+            }
+            finally
+            {
+                // Put back on failure and cancellation too, while the link is still open (D65).
+                if (RestoreClock(hosts, test.Location, stopwatch.Elapsed) is { } restored)
+                {
+                    steps.Add(restored);
+                    Log.Step(restored, hosts.Current, testBase, machine: hosts.Machine);
+                }
             }
 
             broadcasts.Dispose();
@@ -799,7 +823,7 @@ public sealed partial class ScriptRunner
 
                 WaitStep wait => Wait(wait, at),
 
-                SendLongPollStep send => Send(send, engine, answered, at),
+                SendLongPollStep send => Send(send with { Data = ClockData(send.Command, send.Data, send.ClockDays) }, engine, answered, at),
 
                 SendLongPollDrawsEventStep draws => SendForEvent(draws, engine, at),
 
@@ -809,7 +833,7 @@ public sealed partial class ScriptRunner
 
                 SendSyncPollStep sync => SendSyncPoll(sync, engine, at),
 
-                ExpectNoReplyStep silence => ExpectSilence(silence, engine, machine, at),
+                ExpectNoReplyStep silence => ExpectSilence(silence with { Data = ClockData(silence.Command, silence.Data, silence.ClockDays) }, engine, machine, at),
 
                 ExpectBusyReplyStep busy => ExpectBusy(busy, engine, machine, at),
 
@@ -870,8 +894,11 @@ public sealed partial class ScriptRunner
     /// The values a case remembered by name. Unlike a reply, acting on the machine keeps them:
     /// comparing before with after is what they are for.
     /// </summary>
-    private sealed class SavedValues
+    private sealed class SavedValues(MachineClock clock)
     {
+        /// <summary>The case's clock, whose relative dates a sum may name.</summary>
+        public MachineClock Clock { get; } = clock;
+
         private readonly Dictionary<string, SasValue> _values = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _missing = new(StringComparer.Ordinal);
 
@@ -2052,6 +2079,10 @@ public sealed partial class ScriptRunner
                 }
 
                 number = held;
+            }
+            else if (term.ClockDays is { } days)
+            {
+                number = saved.Clock.Field(days, term.ClockField!);
             }
             else
             {
