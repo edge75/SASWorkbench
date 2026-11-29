@@ -290,3 +290,4 @@ PHASE:M9 WAVE:software-machine-faults-and-rest STATUS:complete TS:2026-11-27T15:
 PHASE:M9 WAVE:software-machine-demo-stimuli STATUS:complete TS:2026-11-27T16:53:44Z
 PHASE:M9 WAVE:demo-scripted-outcomes STATUS:complete TS:2026-11-28T03:45:02Z
 PHASE:M9 WAVE:repin-libsas-5.4.6.26 STATUS:complete TS:2026-11-28T11:00:05Z
+PHASE:M9 WAVE:fix-ch10-case-requirements STATUS:complete TS:2026-11-29T11:40:15Z
