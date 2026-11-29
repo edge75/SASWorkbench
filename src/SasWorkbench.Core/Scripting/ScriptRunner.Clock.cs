@@ -14,6 +14,9 @@ public sealed partial class ScriptRunner
     /// <summary>How far the clock read back may be from the real time and still count as put back.</summary>
     private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(10);
 
+    // Whole seconds only go on the wire, so the time is rounded rather than cut, or each restore leaves the clock up to a second behind.
+    private static readonly TimeSpan HalfSecond = TimeSpan.FromMilliseconds(500);
+
     // The clock of the case running now, and the clock of an earlier case left unrestored.
     private MachineClock _clock = new();
     private MachineClock? _unrestored;
@@ -59,11 +62,11 @@ public sealed partial class ScriptRunner
         engine.EndSequence();
 
         string how = "addressed to the machine";
-        LongPollResult set = engine.Execute(0x7F, MachineClock.Bcd(_clock.Real), purpose: "clock restore", to: hosts.Machine);
+        LongPollResult set = engine.Execute(0x7F, MachineClock.Bcd(_clock.Real + HalfSecond), purpose: "clock restore", to: hosts.Machine);
         if (!set.Succeeded)
         {
             how = "as a broadcast, the addressed one unanswered";
-            engine.Execute(0x7F, MachineClock.Bcd(_clock.Real), purpose: "clock restore", to: SasAddress.Sync);
+            engine.Execute(0x7F, MachineClock.Bcd(_clock.Real + HalfSecond), purpose: "clock restore", to: SasAddress.Sync);
         }
 
         (DateTime? reads, string? unread) = ReadMachineClock(engine, hosts.Machine);
