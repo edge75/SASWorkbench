@@ -22,10 +22,12 @@
 #define qpmPrinterPrint qpmPrinterPrintAsQpm2WroteIt
 #define qpmPrinterRegisterCallback qpmPrinterRegisterCallbackAsQpm2WroteIt
 #define qpmBVRegisterCallback qpmBVRegisterCallbackAsQpm2WroteIt
+#define qpmPrinterSetField qpmPrinterSetFieldAsQpm2WroteIt
 #include SASWB_QPM_HAL_SOURCE
 #undef qpmPrinterPrint
 #undef qpmPrinterRegisterCallback
 #undef qpmBVRegisterCallback
+#undef qpmPrinterSetField
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -35,6 +37,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -142,9 +145,22 @@ std::tm LocalNow()
 	return broken;
 }
 
+//	The venue lines the platform sets as printer fields before it prints, kept for the ticket record.
+std::mutex sVenueGate;
+std::string sLocation;
+std::string sAddress1;
+std::string sAddress2;
+
 Ticket TicketFromDescriptor(const QPMO_PRINTER_TICKET_DESCRIPTOR &descriptor)
 {
 	Ticket ticket;
+
+	{
+		std::lock_guard<std::mutex> hold(sVenueGate);
+		ticket.location = sLocation;
+		ticket.address1 = sAddress1;
+		ticket.address2 = sAddress2;
+	}
 
 	uint64_t validationNumber = 0;
 	if (TryParseDigits(descriptor.Barcode, validationNumber))
@@ -167,10 +183,7 @@ Ticket TicketFromDescriptor(const QPMO_PRINTER_TICKET_DESCRIPTOR &descriptor)
 			ticket.expiration = Format(expires, "%Y-%m-%d");
 	}
 
-	//	What the printer was handed and this model has nowhere else to put. The pool, the validation
-	//	system, the asset number and the location are not in the descriptor at all: the printer is
-	//	never told them, so they stay unset rather than being invented here. The host supplied them
-	//	over the wire and can check them against its own record.
+	//	What the printer was handed and this model has nowhere else to put; the pool, validation system and asset number reach no printer, so they stay unset.
 	std::string note = "printed by the machine: template=";
 	note += TemplateName(descriptor.Template);
 	note += "; validation_code=";
@@ -355,6 +368,26 @@ QPMAPI QRESULT qpmPrinterRegisterCallback(QPMHANDLE handle, const char *deviceId
 	QRESULT result = qpmPrinterRegisterCallbackAsQpm2WroteIt(handle, deviceId, callback);
 	if (result == Q_SUCCESS)
 		sPrinterCallback = callback;
+
+	return result;
+}
+
+QPMAPI QRESULT qpmPrinterSetField(QPMHANDLE handle, const char *deviceId, const char *field,
+	const char *value)
+{
+	//	QPM2's answer is kept; the three venue lines are also remembered for the next ticket.
+	const QRESULT result = qpmPrinterSetFieldAsQpm2WroteIt(handle, deviceId, field, value);
+	if (field == nullptr)
+		return result;
+
+	const std::string text = value == nullptr ? std::string() : std::string(value);
+	std::lock_guard<std::mutex> hold(sVenueGate);
+	if (std::strcmp(field, "EstablishmentName") == 0)
+		sLocation = text;
+	else if (std::strcmp(field, "StreetAddress") == 0)
+		sAddress1 = text;
+	else if (std::strcmp(field, "CityState") == 0)
+		sAddress2 = text;
 
 	return result;
 }
