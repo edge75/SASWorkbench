@@ -114,6 +114,7 @@ Passed!  - Failed: 0, Passed: 209, Skipped: 0, Total: 209 - SasWorkbench.Egm.Tes
 ```
 
 Takes about 3–5 minutes; the suites run in parallel and the Egm one is the long pole at ~3 min.
+The Egm tests inside their suite run one at a time, because their timing checks fail on two-core CI runners when they share the CPU.
 
 *What it proves:* the protocol model, the container format, the script parser, the poll engine and
 the software machine agree with themselves. **The refusals a floor has to make live here**, in
