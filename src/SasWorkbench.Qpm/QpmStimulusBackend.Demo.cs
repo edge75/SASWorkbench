@@ -27,6 +27,10 @@ public sealed partial class QpmStimulusBackend
     {
         switch (step)
         {
+            case SettleStep:
+                Settle(host);
+                return true;
+
             // The attendant's key alone, as the step means: the display-meters screens need no door open.
             case MenuStep menu:
                 Machine.SetButton(AuditKey(Machine.Profile)!, menu.Enter);

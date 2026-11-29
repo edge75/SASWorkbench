@@ -35,6 +35,9 @@ public static class MachineConditionCapabilities
 
     /// <summary>How many ordinary exceptions the machine's queue holds before it loses the oldest.</summary>
     public const string ExceptionQueueDepth = "machine.exception_queue_depth";
+
+    /// <summary>The machine takes money while it holds no validation identifier and pays its cash-out by hand.</summary>
+    public const string HandpayWithoutValidationId = "machine.handpay_without_validation_id";
 }
 
 /// <summary>A condition of the machine itself a script can raise and clear.</summary>

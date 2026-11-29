@@ -93,7 +93,15 @@ Run them in this order. Each is independent, so a failure in one does not invali
 ### 3.1 Unit tests
 
 ```powershell
-dotnet test SasWorkbench.slnx --configuration Release --no-build
+dotnet test SasWorkbench.slnx --configuration Release --no-build --filter "Category!=LongRunning"
+```
+
+The filter leaves out the one test that runs the whole validation tree against the software machine,
+which takes close to two hours and makes the Egm suite look hung. Run it on its own when the tree
+changes; CI runs it as a separate step:
+
+```powershell
+dotnet test tests/unit/SasWorkbench.Egm.Tests --configuration Release --no-build --filter "Category=LongRunning"
 ```
 
 Expect **975 passed, 0 failed, 0 skipped**, as four suites:
@@ -465,7 +473,7 @@ If you want one block to paste and walk away from:
 cd C:\Progetti\SasWorkbench
 dotnet restore SasWorkbench.slnx
 dotnet build SasWorkbench.slnx --configuration Release --no-restore
-dotnet test SasWorkbench.slnx --configuration Release --no-build
+dotnet test SasWorkbench.slnx --configuration Release --no-build --filter "Category!=LongRunning"
 dotnet run --project src\SasWorkbench.Cli -c Release --no-build -- run tests\regression --loopback --stimulus software
 dotnet run --project src\SasWorkbench.Cli -c Release --no-build -- run tests\conformance --loopback --stimulus software --skip-tag finding
 dotnet run --project src\SasWorkbench.Cli -c Release --no-build -- run tests\conformance --loopback --stimulus software --tag finding

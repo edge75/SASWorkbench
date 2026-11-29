@@ -40,7 +40,17 @@ jobs:
       - name: Test
         run: >
           dotnet test SasWorkbench.slnx --configuration Release --no-build
+          --filter "Category!=LongRunning"
           --logger "trx;LogFileName=results.trx"
+          --results-directory artifacts/test-results
+
+      # The whole validation tree against the software machine, close to two hours, kept apart so the
+      # unit run above reports on its own.
+      - name: Check that every validation case runs or says what it needs
+        run: >
+          dotnet test tests/unit/SasWorkbench.Egm.Tests --configuration Release --no-build
+          --filter "Category=LongRunning"
+          --logger "trx;LogFileName=long-running.trx"
           --results-directory artifacts/test-results
 
       # The suite must pass over a link that carries all nine bits, on both platforms. On Linux

@@ -22,6 +22,7 @@ never failed against a machine nobody drove.
 
 | Step | On the demo | Confirmed by | Source |
 |---|---|---|---|
+| `egm settle` | reads any unread ticket record (`$4D 00`, or `$3D` when `$4D` is not answered), reads `$1B` and, when it holds an amount, turns the Reset/JKey keyswitch; gives the printer back as cash-out device when `$7B` shows bit 0 clear; then cycles every door and the acceptor as before. What it did goes to the console as one `egm settle:` line. A sequenced case is not polled. | `$52` after the keyswitch, or the case ends with the reason | SAS 7.8.1: `$1B` must be read before the reset or no `$52` comes; an unread record or a withdrawn printer makes the next cash-out a hand pay |
 | `egm menu attendant enter\|leave` | turns or returns the `audit` keyswitch (DIN 5), **no door opened** | the case's own `$82`/`$83` | QSP `SasNetwork_Meters.hpp:171` (entry reported when the page is drawn), `SasNetwork_Conditions.hpp:943`, `:959`; `game_configuration.json` DIN 5 |
 | `egm menu operator ...` | refused | — | `$84`/`$85` come only from `qspActivateOperatorMode` or the diagnostic pages (QSP `libqsp.cpp:2173`, `SasNetwork.cpp:1714`), both touch |
 | `egm press bet` | refused | — | the bet buttons set a multiplier and commit nothing until play (`SlotGame_01.cpp:344-351`); `$89` is written at game start (QSP `SasNetwork.cpp:1359`) |

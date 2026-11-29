@@ -9,6 +9,9 @@ namespace SasWorkbench.Egm.Tests;
 /// </summary>
 public class CommittedScriptTests
 {
+    /// <summary>The category of a test that takes hours, left out of an ordinary unit run.</summary>
+    public const string LongRunning = "LongRunning";
+
     private static string RepoRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -93,8 +96,13 @@ public class CommittedScriptTests
     /// The passing count is asserted as a floor rather than left to a summary line. A suite where
     /// everything skipped would satisfy every other assertion here and would look, from the
     /// outside, exactly like one that measures something.
+    /// <para>
+    /// It runs the whole validation tree, close to two hours, so it carries the long-running category and an
+    /// ordinary unit run leaves it out; run it on its own with <c>--filter "Category=LongRunning"</c>.
+    /// </para>
     /// </remarks>
     [Fact]
+    [Trait("Category", LongRunning)]
     public void Every_validation_case_either_runs_or_says_what_it_needs()
     {
         IReadOnlyList<ScriptDocument> documents = ScriptLoader.Load(Suite("validation"));

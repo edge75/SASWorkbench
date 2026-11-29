@@ -126,6 +126,9 @@ public static partial class CapabilityProbe
                 // The library's queue holds sixty-four ordinary exceptions (libsas_db.h:148); no poll reports it.
                 [MachineConditionCapabilities.ExceptionQueueDepth] = "64",
 
+                // It takes a note with no validation identifier and pays the cash-out by hand; the demo returns the note instead.
+                [MachineConditionCapabilities.HandpayWithoutValidationId] = "yes",
+
                 // The operator's restricted ticket option, off until set (QSP SasNetwork.cpp:624).
                 [MachineConditionCapabilities.RestrictedTickets] = "yes",
                 [MachineConditionCapabilities.RestrictedTicketsOption] = "yes",

@@ -15,19 +15,45 @@
 # makes the machine's next cash-out a hand pay, which would turn the case after this one into a
 # test of something else.
 
-test "10.5.1 a machine with no validation configured refuses to print" {
-  tag @egm-test-scripts @chapter-10 @needs-stimulus
+test "10.5.1 a machine with no validation configured says so" {
+  tag @egm-test-scripts @chapter-10
   machine validation secure_enhanced
-  requires decoder.lp7B, decoder.lp4C, decoder.lp1B, host.validation_sequence
-  requires stimulus.bill, stimulus.button.collect, stimulus.handpay.reset
+  requires decoder.lp7B, decoder.lp4C, host.validation_sequence
 
   host connect loopback address 01
   host poll every 200ms
   host expect link up within 30s
 
-  # A machine that holds an identifier is made to forget it: $7B bit 15 cleared cancels it. A machine
-  # that was never given one reports the same from power-up.
-  host send lp 7B data 088000000000000000
+  # A machine that holds an identifier is made to forget it: $7B bit 15 cleared cancels it. The mask
+  # and the status are sent least significant byte first, so bit 15 is 00 80. A machine that was
+  # never given one reports the same from power-up.
+  host send lp 7B data 080080000000000000
+  host expect exception validation_id_not_configured within 20s
+
+  # Given an identifier again, so the next case finds a machine that prints. The $3F raised above is
+  # forgotten first, or it would answer the check below.
+  host send lp 4C with validation_id=1 sequence_number=1
+  host forget exceptions within 2s
+  host expect no exception validation_id_not_configured within 20s
+
+  note "The document names no style here; a machine with no host validation is a standard one on the wire, which numbers its own tickets, so the case is the secure enhanced machine that has no identifier. The exception it raises is $3F, the validation identifier not configured."
+}
+
+# The same machine offered money: the cash-out cannot be numbered, so it is paid by hand. The demo
+# cannot be driven there, because QSP returns the note ($2B) and ignores the collect button while the
+# identifier is missing, so this half asks for a machine that takes the money.
+test "10.5.1 a machine with no validation configured refuses to print" {
+  tag @egm-test-scripts @chapter-10 @needs-stimulus
+  machine validation secure_enhanced
+  requires decoder.lp7B, decoder.lp4C, decoder.lp1B, host.validation_sequence
+  requires stimulus.bill, stimulus.button.collect, stimulus.handpay.reset
+  requires machine.handpay_without_validation_id
+
+  host connect loopback address 01
+  host poll every 200ms
+  host expect link up within 30s
+
+  host send lp 7B data 080080000000000000
   host expect exception validation_id_not_configured within 20s
 
   # The cash-out cannot be numbered, so it is paid by hand rather than printed.
@@ -42,9 +68,8 @@ test "10.5.1 a machine with no validation configured refuses to print" {
   egm handpay reset
   host expect exception handpay_was_reset within 15s
   host send lp 4C with validation_id=1 sequence_number=1
+  host forget exceptions within 2s
   host expect no exception validation_id_not_configured within 20s
-
-  note "The document names no style here; a machine with no host validation is a standard one on the wire, which numbers its own tickets, so the case is the secure enhanced machine that has no identifier. The exception it raises is $3F, the validation identifier not configured."
 }
 
 test "10.5.2 the host sets the secure enhanced validation identifier" {

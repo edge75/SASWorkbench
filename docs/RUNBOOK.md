@@ -17,10 +17,12 @@ Build and check the whole thing:
 
 ```
 dotnet build SasWorkbench.slnx
-dotnet test  SasWorkbench.slnx
+dotnet test  SasWorkbench.slnx --filter "Category!=LongRunning"
 ```
 
-984 unit tests across four assemblies. They need no machine and no hardware.
+984 unit tests across four assemblies. They need no machine and no hardware. The filter leaves out
+the one test that runs the whole validation tree (close to two hours); run it alone with
+`dotnet test tests/unit/SasWorkbench.Egm.Tests --filter "Category=LongRunning"`.
 
 ---
 

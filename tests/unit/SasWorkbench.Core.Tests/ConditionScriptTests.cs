@@ -99,6 +99,10 @@ public sealed class ConditionScriptTests
         Assert.False(software.ContainsKey(MachineConditionCapabilities.PeriodMeterClear));
         Assert.False(software.ContainsKey(MachineConditionCapabilities.CreditReset));
         Assert.Equal("64", software[MachineConditionCapabilities.ExceptionQueueDepth]);
+
+        // Only the software machine takes money with no validation identifier; a person's machine is not assumed to.
+        Assert.Equal("yes", software[MachineConditionCapabilities.HandpayWithoutValidationId]);
+        Assert.False(manual.ContainsKey(MachineConditionCapabilities.HandpayWithoutValidationId));
         Assert.True(CapabilityProbe.Baseline().Has(SendBadCrcStep.Capability));
     }
 }
