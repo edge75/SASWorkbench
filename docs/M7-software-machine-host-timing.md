@@ -1,7 +1,7 @@
 # M7 — Host timing and line behaviour on the software machine
 
 **Status: built 2026-11-25, under D44 and D55, as group 11 of M8.** The software machine now chirps after
-a loop break, takes the clock the host sends ($7F), and moves to whatever poll address the operator
+a loop break, takes the clock the host sends ($7F) and has the real time put back when the case ends, and moves to whatever poll address the operator
 saves; the host can listen to a quiet line for the chirp, send a poll without its wakeup bit, follow
 the machine to a new address, and time how often an exception comes again. Ten cases run that skipped
 before — 3.2, 3.4, 3.7, 3.8, 3.19, 5.16, 16.40, 16.53, 16.66 and 19.13 — eight passing and two
@@ -34,6 +34,8 @@ bytes of one reply stay skipping, below.
 | $7F: month 1–12, day 1–31, year from 1900, hour, minute, second in range, else refused | `lp.cpp:7772` |
 | $7F: acknowledged only when addressed to the machine; a broadcast is taken silently | `lp.cpp:7790` |
 | $7E answers from the machine's own clock | `lp.cpp:7700` |
+
+The cases send $7F today plus two or three days at 12:00:00, never a fixed date, and the host puts the real time back when each case ends (D65).
 | A library started at an address waits for a synchronisation poll before answering its own polls | `libsas_threads.cpp:1518` |
 | Reporting in the event format survives a restart only at the same address | `libsas_internal.cpp:386` |
 
@@ -49,7 +51,8 @@ Each of these carries a "QSP" comment in the code.
   no broadcast — never chirps and reports no $3C until an address is set again.
 * **The clock** is the machine's own local time; a date its calendar cannot place, such as February
   30, is acknowledged by the library and then left alone by the platform
-  (`SasNetwork_Callbacks.hpp:799`).
+  (`SasNetwork_Callbacks.hpp:799`). On the demo the platform passes the clock to the computer's own
+  Windows clock, which is why the host always sets the real time back, and reports loudly when it cannot.
 
 ## What the host does
 
@@ -98,7 +101,8 @@ None loosens an assertion.
 * 3.12 also requires `host.byte_timing`, so it skips for the true reason rather than for "no steps".
 * 3.5.1 listens for the chirp in each of its silences instead of only waiting six seconds.
 * 3.13 asserts the chirp past the top of its range, and the host's next poll ending it.
-* 5.16 sends its first clock as the broadcast the document describes, and reads it back.
+* 5.16 sends its first clock as the broadcast the document describes, and reads it back; both of its
+  dates are relative to the day the case runs.
 * 19.13 times its two repeats before the power cycle at fifteen seconds instead of "within twenty".
 * 16.40 states the asset number its transfers are addressed to, waits for each transfer's $69 before
   reading it, and declares the one-cent unit its one-cent transfer needs; it had never run before.

@@ -207,10 +207,15 @@ public sealed record SendLongPollStep(SourceLocation Location, byte Command, byt
     /// </remarks>
     public Requirement? When { get; init; }
 
+    /// <summary>Days after today when the data is a relative date (<c>data clock+&lt;n&gt;d</c>), filled in as the step runs.</summary>
+    public int? ClockDays { get; init; }
+
     public override string Describe()
     {
         string what = NamedData is not null
             ? $"send lp {Command:X2} with {NamedData}"
+            : ClockDays is { } days
+                ? $"send lp {Command:X2} data clock+{days}d"
             : Data.Length == 0
                 ? $"send lp {Command:X2}"
                 : $"send lp {Command:X2} data {Convert.ToHexString(Data)}";
@@ -236,6 +241,9 @@ public sealed record SendLongPollStep(SourceLocation Location, byte Command, byt
 public sealed record ExpectNoReplyStep(SourceLocation Location, byte Command, byte[] Data)
     : ScriptStep(Location)
 {
+    /// <summary>Days after today when the data is a relative date, filled in as the step runs.</summary>
+    public int? ClockDays { get; init; }
+
     public override string Describe() => $"expect no reply to lp {Command:X2}";
 }
 
@@ -840,9 +848,17 @@ public sealed record RememberFieldStep(
 /// <param name="Name">The remembered name, when the term is one.</param>
 public sealed record SavedTerm(int Sign, long? Number, string? Name)
 {
+    /// <summary>Days after today when the term is a field of a relative date (<c>clock+&lt;n&gt;d.&lt;field&gt;</c>).</summary>
+    public int? ClockDays { get; init; }
+
+    /// <summary>The field of that date: month, day, year, hour, minute or second.</summary>
+    public string? ClockField { get; init; }
+
     public string Operand => Name is not null
         ? $"saved.{Name}"
-        : Number!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        : ClockDays is { } days
+            ? $"clock+{days}d.{ClockField}"
+            : Number!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
 /// <summary>Remembered values and numbers added and subtracted, written as the script wrote it.</summary>

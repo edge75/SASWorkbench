@@ -1128,6 +1128,16 @@ macchina:
   `stimulus.real_time_events`;
 - i test sulla riscossione dei ticket mandano `$71`, ma solo se la run offre `stimulus.ticket`.
 
+I test che impostano l'orologio della macchina con `$7F` (3.8, 3.19, 5.16 e 11.11) mandano la data di
+oggi più due o tre giorni alle 12:00:00, mai una data fissa. Alla fine di ciascuno, anche se fallisce
+o la run viene interrotta, l'host rimette l'ora reale con `$7F` e la rilegge con `$7E`, e la run
+stampa `clock restored to ...`. L'host non cambia mai l'orologio di questo computer. Se non riesce a
+rimettere l'orologio della macchina, per esempio perché il collegamento è caduto o la macchina è
+all'indirizzo 0, il caso finisce in errore con `clock NOT restored`, e la run lo ripete alla fine con
+l'ora reale. Imposta l'orologio della macchina a mano; se la macchina gira su questo computer, esegui
+`w32tm /resync` come amministratore. Il primo Ctrl+C ferma la run dopo il passo in corso e rimette
+comunque l'orologio; un secondo Ctrl+C la ferma subito e non lo rimette.
+
 Prima di una run su una scheda elenca i test con `--list`, poi leggi negli script quali comandi
 mandano: `--list` mostra i test, non i comandi.
 
@@ -2974,6 +2984,7 @@ fallisce con
 | Istruzione | Esempio |
 | --- | --- |
 | `host send lp <hh> [data <hex>] [to <hh>] [when <capacità> == <valore>]` | `host send lp 0E data 01` |
+| `host send lp 7F data clock+<n>d [to <hh>]` | `host send lp 7F data clock+2d to 00` |
 | `host send lp <hh> with <campo>=<valore> ... [to <hh>] [when <capacità> == <valore>]` | `host send lp A0 with game_number=0` |
 | `host send gp [draws <eccezione>\|nothing\|silence] [to <hh>]` | `host send gp draws slot_door_opened` |
 | `host send gp draws [event\|bare] <eccezione>\|any [or silence]` | `host send gp draws bare slot_door_opened` |
@@ -3150,6 +3161,7 @@ sono in `sasctl catalogue readable-meters`.
 | `host expect field <campo> of event <eccezione> <op> <valore> [within <d>]` | `host expect field country_code of event bill_accepted == 37 within 5s` |
 | `host remember field <campo> [of lp <hh>] as <nome>` | `host remember field meters[0].value as played_before` |
 | `host expect field <campo> [of lp <hh>] <op> saved.<nome> [+\|- <n>]` | `host expect field meters[0].value == saved.played_before + 4` |
+| `host expect field <campo> of lp 7E <op> clock+<n>d.<campo> [+\|- <n>]` | `host expect field day of lp 7E == clock+2d.day` |
 
 Gli operatori sono `==`, `!=`, `>=`, `<=`, `>` e `<`. Un valore è un numero, `$hex`, un nome della
 libreria, `ticket.<campo>`, `saved.<nome>` oppure un testo; un testo si confronta solo con `==` e
