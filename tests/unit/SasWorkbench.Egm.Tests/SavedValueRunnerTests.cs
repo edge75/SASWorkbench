@@ -113,4 +113,55 @@ public class SavedValueRunnerTests
         StepResult remember = result.Steps.Single(s => s.Description.StartsWith("remember", StringComparison.Ordinal));
         Assert.Equal("saved.id = QX", remember.Actual);
     }
+
+    /// <summary>
+    /// A machine with several player denominations is asked about the first one it reports, so the
+    /// case holds on a machine that does not offer the denomination a document happened to name.
+    /// </summary>
+    [Fact]
+    public void A_send_takes_the_denomination_the_machine_reported()
+    {
+        const string script = """
+            test "t" {
+              machine games 5c 10c
+              host connect loopback address 01
+              host poll every 20ms
+              host expect link up within 2s
+              host send lp B2
+              host remember field denominations[0].denomination of lp B2 as denomination
+              host send lp B0 with denomination=saved.denomination base_command=$B5 base_data=0000
+              host expect field base_command of lp B0 == 0xB5
+              host expect field denomination of lp B0 == saved.denomination
+              host expect field progressive_group of lp B0 == 0
+            }
+            """;
+        TestOutcome result = new ScriptRunner(new ScriptRunnerOptions
+        {
+            Stimulus = StimulusBackend.Software,
+            Environment = SoftwareMachineEnvironment.For(null),
+            PollInterval = TimeSpan.FromMilliseconds(20),
+            ResponseTimeout = TimeSpan.FromSeconds(5),
+            QuietGap = TimeSpan.FromMilliseconds(15),
+        }).Run(ScriptParser.Parse(script, "saved-send.sas").Tests[0]);
+
+        Assert.True(result.Verdict == Verdict.Pass, Explain(result));
+        StepResult sent = result.Steps.Single(s => s.Description.StartsWith("send lp B0", StringComparison.Ordinal));
+        Assert.Contains("B0", sent.Actual, StringComparison.Ordinal);
+    }
+
+    /// <summary>A send whose value was never taken is skipped with the reason, as a comparison with it is, rather than sent with a stand-in.</summary>
+    [Fact]
+    public void A_send_whose_value_was_never_taken_is_skipped_with_the_reason()
+    {
+        TestOutcome result = Run("""
+              host send lp 6F data 0400000500
+              host remember field meters[5].value as nothing
+              host send lp B0 with denomination=saved.nothing base_command=$B5 base_data=0000
+            """);
+
+        StepResult send = result.Steps[^1];
+        Assert.Equal(Verdict.Skip, send.Verdict);
+        Assert.Equal("not sent", send.Actual);
+        Assert.Contains("saved.nothing was not taken", send.Reason, StringComparison.Ordinal);
+    }
 }

@@ -161,4 +161,59 @@ public class SavedValueScriptTests
     {
         Assert.Equal("yes", CapabilityProbe.Baseline().Value(capability));
     }
+
+    /// <summary>
+    /// A send may take a field from a value an earlier reply carried, such as a denomination the
+    /// machine itself reported; the bytes are built when the step runs, so the parse keeps the name.
+    /// </summary>
+    [Fact]
+    public void ASendTakesAFieldFromARememberedValue()
+    {
+        ScriptTest test = Parse("""
+              host send lp B2
+              host remember field denominations[0].denomination as denomination
+              host send lp B0 with denomination=saved.denomination base_command=$B5 base_data=0000
+            """);
+
+        SendLongPollStep send = test.Steps.OfType<SendLongPollStep>().Last();
+        Assert.Equal(0xB0, send.Command);
+        Assert.Equal("denomination", send.SavedFields!["denomination"]);
+        Assert.Equal(0xB5L, Convert.ToInt64(send.Fields!["base_command"], System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Contains("denomination=saved.denomination", send.Describe(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A raw field such as the preamble's base data is written in hex, so a named preamble matches its bytes.</summary>
+    [Fact]
+    public void ARawFieldIsWrittenInHex()
+    {
+        ScriptTest test = Parse("  host send lp B0 with denomination=1 base_command=$B5 base_data=0000");
+
+        SendLongPollStep send = test.Steps.OfType<SendLongPollStep>().Single();
+        Assert.Equal(Convert.FromHexString("0401B50000"), send.Data);
+        Assert.Null(send.SavedFields);
+    }
+
+    [Fact]
+    public void ASendWithANameNothingRememberedIsAParseError()
+    {
+        ScriptParseException refused = Assert.Throws<ScriptParseException>(() =>
+            Parse("  host send lp B0 with denomination=saved.never base_command=$B5 base_data=0000"));
+
+        Assert.Contains("saved.never", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only the plain send fills a remembered value in, as only it fills in a relative date.</summary>
+    [Theory]
+    [InlineData("  host send lp B0 with denomination=saved.d base_command=$B5 base_data=0000 without wakeup")]
+    [InlineData("  host send lp B0 with denomination=saved.d base_command=$B5 base_data=0000 with bad crc")]
+    public void ARememberedValueIsRefusedInTheOtherFormsOfASend(string line)
+    {
+        ScriptParseException refused = Assert.Throws<ScriptParseException>(() => Parse($"""
+              host send lp B2
+              host remember field denominations[0].denomination as d
+            {line}
+            """));
+
+        Assert.Contains("plain", refused.Message, StringComparison.Ordinal);
+    }
 }

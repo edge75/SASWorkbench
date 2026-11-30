@@ -210,6 +210,12 @@ public sealed record SendLongPollStep(SourceLocation Location, byte Command, byt
     /// <summary>Days after today when the data is a relative date (<c>data clock+&lt;n&gt;d</c>), filled in as the step runs.</summary>
     public int? ClockDays { get; init; }
 
+    /// <summary>The named fields' values when one of them is a remembered value; null otherwise.</summary>
+    public IReadOnlyDictionary<string, object>? Fields { get; init; }
+
+    /// <summary>Each field filled in from a remembered value as the step runs, with that value's name.</summary>
+    public IReadOnlyDictionary<string, string>? SavedFields { get; init; }
+
     public override string Describe()
     {
         string what = NamedData is not null
