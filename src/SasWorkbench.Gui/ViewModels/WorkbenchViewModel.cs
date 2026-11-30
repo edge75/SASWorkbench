@@ -26,6 +26,10 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
     private readonly SessionLog _log = new();
     private HostSession? _session;
     private CancellationTokenSource? _run;
+
+    // The run in progress, so closing the window can let it put a moved clock back first (D65).
+    private Task<RunReport>? _running;
+    private ScriptRunner? _runner;
     private IStimulusBackend _stimulus = new NoStimulusBackend();
     private FakeEgm? _machine;
     private IReadOnlyList<RecordedAction> _link = [];
@@ -573,7 +577,7 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            RunReport report = await Task.Run(() =>
+            _running = Task.Run(() =>
             {
                 IReadOnlyList<ScriptDocument> documents = change.ApplyTo(ScriptLoader.Load(resolved));
                 var runner = new ScriptRunner(new ScriptRunnerOptions
@@ -597,20 +601,22 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
                     Log = _log,
                 });
 
+                _runner = runner;
                 return runner.RunAll(documents, cancel);
             }, cancel);
+            RunReport report = await _running;
 
             Suite.Apply(report);
             RunSummary = $"{report.Verdict.ToString().ToUpperInvariant()} — {report.Summary()}";
             LastReport = report;
-            Status = string.Join("; ", report.Provenance.Select(p => p.ToString()));
+            Status = ClockStatus(string.Join("; ", report.Provenance.Select(p => p.ToString())));
         }
         catch (OperationCanceledException)
         {
             // A cancelled run has no verdict, and saying so beats leaving the last one on screen
             // as though it still described the code.
             RunSummary = null;
-            Status = "run cancelled; the tests that had already finished are in the stream";
+            Status = ClockStatus("run cancelled; the tests that had already finished are in the stream");
         }
         catch (Exception ex) when (ex is ScriptParseException or FileNotFoundException
                                       or DirectoryNotFoundException)
@@ -622,6 +628,8 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
         {
             _run?.Dispose();
             _run = null;
+            _running = null;
+            _runner = null;
             IsBusy = false;
             if (wasConnected)
                 Connect();
@@ -681,8 +689,12 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
     private void CancelRun()
     {
         _run?.Cancel();
-        Status = "cancelling…";
+        Status = "cancelling after the current step; a clock a case moved is put back first…";
     }
+
+    /// <summary>Puts the loud clock warning in front of a status line when the run left a machine's clock wrong.</summary>
+    private string ClockStatus(string status) =>
+        _runner?.ClockWarning() is { } warning ? $"{warning} — {status}" : status;
 
     /// <summary>
     /// Writes the last run to disk, so a result can be sent to somebody or kept as a record.
@@ -934,7 +946,18 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        // A run still going stops between steps and gets time to put a moved clock back before the window goes.
+        _run?.Cancel();
         Prompt.Dispose();
+        try
+        {
+            _running?.Wait(TimeSpan.FromSeconds(30));
+        }
+        catch (AggregateException)
+        {
+            // The run ended by cancellation or failure, which is what closing asked for.
+        }
+
         Disconnect();
         Stream.Dispose();
     }

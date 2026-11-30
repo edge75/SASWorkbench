@@ -594,7 +594,7 @@ public static partial class ScriptParser
                     return;
                 }
 
-                test.Steps.Add(EndsWithoutWakeup(words) ? ReadSendWithoutWakeup(words, location) : ReadSend(words, location));
+                test.Steps.Add(EndsWithoutWakeup(words) ? ReadSendWithoutWakeup(words, location) : ReadSend(words, location, relativeDate: true));
                 return;
 
             case "channel":
@@ -822,7 +822,7 @@ public static partial class ScriptParser
         };
     }
 
-    private static SendLongPollStep ReadSend(string[] words, SourceLocation location)
+    private static SendLongPollStep ReadSend(string[] words, SourceLocation location, bool relativeDate = false)
     {
         // host send lp 1F [data 0102]
         if (words.Length < 4 || !words[2].Equals("lp", StringComparison.OrdinalIgnoreCase))
@@ -852,10 +852,39 @@ public static partial class ScriptParser
                 throw new ScriptParseException(location,
                     "expected: host send lp <code> [data <hex> | with <field>=<value> ...] "
                     + "[to <address>] [when <capability> == <value>]");
+
+            if (TryReadRelativeDate(words[5], command, location, out int days))
+            {
+                if (!relativeDate)
+                    throw new ScriptParseException(location,
+                        $"'{words[5]}' is sent only by a plain 'host send lp 7F data clock+<n>d [to <address>]'");
+                return new SendLongPollStep(location, command, []) { To = to, When = when, ClockDays = days };
+            }
+
             data = ParseHex(words[5], location);
         }
 
         return new SendLongPollStep(location, command, data) { To = to, When = when };
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex RelativeDate =
+        new(@"^clock\+(\d{1,3})d$", System.Text.RegularExpressions.RegexOptions.CultureInvariant
+                                    | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Reads <c>clock+&lt;n&gt;d</c>, today plus n days at 12:00:00, which only $7F takes (D65).</summary>
+    private static bool TryReadRelativeDate(string word, byte command, SourceLocation location, out int days)
+    {
+        days = 0;
+        System.Text.RegularExpressions.Match match = RelativeDate.Match(word);
+        if (!match.Success)
+            return false;
+
+        if (command != 0x7F)
+            throw new ScriptParseException(location,
+                $"'{word}' is a date for long poll $7F; ${command:X2} does not take one");
+
+        days = int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return true;
     }
 
     /// <summary>
@@ -1049,6 +1078,9 @@ public static partial class ScriptParser
                 throw new ScriptParseException(location,
                     "expected: host expect no reply to lp <hh> [data <hex>]");
 
+            if (TryReadRelativeDate(words[8], command, location, out int days))
+                return new ExpectNoReplyStep(location, command, []) { ClockDays = days };
+
             data = ParseHex(words[8], location);
         }
 
@@ -1225,7 +1257,8 @@ public static partial class ScriptParser
 
         // A reply compared against values remembered earlier in the case, resolved now so a name
         // nothing remembered is a mistake in the script rather than a surprise on a board.
-        if (expected.Contains("saved.", StringComparison.OrdinalIgnoreCase))
+        if (expected.Contains("saved.", StringComparison.OrdinalIgnoreCase)
+            || expected.Contains("clock+", StringComparison.OrdinalIgnoreCase))
         {
             SavedSum sum = ReadSavedSum(test, expected, location);
             if (textual && (sum.OnlyName is null
@@ -1327,8 +1360,8 @@ public static partial class ScriptParser
     /// </summary>
     private static SavedSum ReadSavedSum(TestBuilder test, string expression, SourceLocation location)
     {
-        string[] tokens = expression.Replace("+", " + ").Replace("-", " - ")
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // A relative date term carries its own '+', so it is one token before the operators are split.
+        string[] tokens = SumToken.Matches(expression).Select(m => m.Value).ToArray();
 
         var terms = new List<SavedTerm>();
         int sign = +1;
@@ -1362,9 +1395,34 @@ public static partial class ScriptParser
         return new SavedSum(terms);
     }
 
+    private static readonly System.Text.RegularExpressions.Regex SumToken =
+        new(@"clock\+\d+d\.[A-Za-z_]+|[+-]|[^\s+-]+",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static readonly System.Text.RegularExpressions.Regex RelativeDateField =
+        new(@"^clock\+(\d{1,3})d\.([A-Za-z_]+)$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant
+            | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     private static SavedTerm ReadSavedTerm(
         TestBuilder test, string token, int sign, string expression, SourceLocation location)
     {
+        // A field of today plus n days at 12:00:00, the date 'data clock+<n>d' sends (D65).
+        if (RelativeDateField.Match(token) is { Success: true } date)
+        {
+            string field = date.Groups[2].Value.ToLowerInvariant();
+            if (!MachineClock.Fields.Contains(field))
+            {
+                throw new ScriptParseException(location,
+                    $"'{token}' names no field of a date. Its fields are: "
+                    + string.Join(", ", MachineClock.Fields));
+            }
+
+            int days = int.Parse(date.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            return new SavedTerm(sign, null, null) { ClockDays = days, ClockField = field };
+        }
+
         if (token.StartsWith("saved.", StringComparison.OrdinalIgnoreCase))
         {
             string name = token["saved.".Length..];

@@ -94,7 +94,39 @@ internal static class RunCommand
             WalletDirectory = wallet.Directory,
         });
 
-        RunReport report = runner.RunAll(documents);
+        // The first Ctrl+C ends the case after its current step and puts the machine's clock back; a second one ends at once.
+        using var cancel = new CancellationTokenSource();
+        ConsoleCancelEventHandler onCancel = (_, eventArgs) =>
+        {
+            if (cancel.IsCancellationRequested)
+            {
+                if (runner.ClockWarning() is { } warning)
+                    Console.Error.WriteLine($"  !! {warning}");
+                return;
+            }
+
+            eventArgs.Cancel = true;
+            cancel.Cancel();
+            Console.Error.WriteLine("  stopping after the current step; a clock a case moved is put back first. Ctrl+C again to stop now.");
+        };
+        Console.CancelKeyPress += onCancel;
+
+        RunReport report;
+        try
+        {
+            report = runner.RunAll(documents, cancel.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine();
+            Console.WriteLine("  CANCELLED  the cases that finished are listed above; no report was written");
+            WarnAboutClock(runner);
+            return 130;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= onCancel;
+        }
 
         Console.WriteLine();
         foreach (RunProvenance provenance in report.Provenance)
@@ -113,12 +145,27 @@ internal static class RunCommand
                 Console.WriteLine($"  wrote {path}");
         }
 
+        WarnAboutClock(runner);
         return report.ExitCode;
+    }
+
+    /// <summary>Says loudly, at the end of the run, that a machine's clock was left wrong (D65).</summary>
+    private static void WarnAboutClock(ScriptRunner runner)
+    {
+        if (runner.ClockWarning() is not { } warning)
+            return;
+
+        Console.WriteLine();
+        Console.WriteLine($"  !! {warning}");
+        Console.Error.WriteLine($"  !! {warning}");
     }
 
     private static void Print(TestOutcome test)
     {
         Console.WriteLine(test.ToString());
+
+        foreach (StepResult step in test.Steps.Where(s => s.Description == ScriptRunner.ClockRestoreDescription && s.Verdict == Verdict.Pass))
+            Console.WriteLine($"        {step.Actual}");
 
         foreach (StepResult step in test.Steps.Where(s => s.Verdict is Verdict.Fail or Verdict.Error))
         {

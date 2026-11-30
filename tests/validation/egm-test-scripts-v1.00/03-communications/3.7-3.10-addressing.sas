@@ -61,7 +61,7 @@ test "3.7 the address is configurable across the whole range" {
 
 # Address zero is the synchronisation address and belongs to no machine, so a machine set to zero
 # is deaf - and the clock it was given before it went deaf is still there when it comes back.
-# Setting the clock leaves it changed, hence destructive.
+# Setting the clock changes it until the host puts the real time back as the case ends, hence destructive.
 test "3.8 a machine at address zero answers nothing" {
   tag @egm-test-scripts @chapter-3 @needs-stimulus @destructive
   requires machine.address_configuration, host.poll_sequence
@@ -74,36 +74,36 @@ test "3.8 a machine at address zero answers nothing" {
   host warm up 20s
   host forget exceptions within 2s
 
-  # The clock set to June 15 2031, 10:30:00, and read back.
-  host send lp 7F data 06152031103000
+  # The clock set to the day after tomorrow, 12:00:00, and read back.
+  host send lp 7F data clock+2d
   host send lp 7E
-  host expect field month of lp 7E == 6
-  host expect field day of lp 7E == 15
-  host expect field year of lp 7E == 2031
-  host expect field hour of lp 7E == 10
+  host expect field month of lp 7E == clock+2d.month
+  host expect field day of lp 7E == clock+2d.day
+  host expect field year of lp 7E == clock+2d.year
+  host expect field hour of lp 7E == clock+2d.hour
 
-  # At address 0 nothing is answered: its old address, a stranger, nor a clock of January 1 2032
-  # sent to 00.
+  # At address 0 nothing is answered: its old address, a stranger, nor a clock of three days from
+  # now sent to 00.
   egm set address 00
   host poll sequence
   host expect no reply to lp 1F
   host send gp draws silence
   host send sync
   host send gp draws silence to 02
-  host send lp 7F data 01012032080000 to 00
-  host expect no reply to lp 7F data 01012032080000
+  host send lp 7F data clock+3d to 00
+  host expect no reply to lp 7F data clock+3d
 
   # Back at 1 the clock still reads what the first poll set.
   egm set address 01
   host send sync
   host send gp draws operator_changed_options
   host send lp 7E
-  host expect field year of lp 7E == 2031
-  host expect field month of lp 7E == 6
-  host expect field day of lp 7E == 15
+  host expect field year of lp 7E == clock+2d.year
+  host expect field month of lp 7E == clock+2d.month
+  host expect field day of lp 7E == clock+2d.day
   host poll every 200ms
 
-  note "The machine must pass 5.15 and 5.16 first, or a wrong clock here says nothing about addressing. Set the clock back to the right time when the case is done."
+  note "The machine must pass 5.15 and 5.16 first, or a wrong clock here says nothing about addressing. The host puts the real time back when the case ends."
 }
 
 # A machine whose memory has been lost must not come back talking. It comes back at address zero

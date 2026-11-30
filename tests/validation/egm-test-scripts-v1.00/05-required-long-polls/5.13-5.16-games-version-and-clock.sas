@@ -55,7 +55,7 @@ test "5.15 the current date and time" {
   note "The date and time match what the machine shows on its own meter and configuration screens."
 }
 
-# Setting the clock leaves the machine's clock changed, hence destructive.
+# Setting the clock changes it until the host puts the real time back as the case ends, hence destructive.
 test "5.16 the host sets the date and time" {
   tag @egm-test-scripts @chapter-5 @wire-only @destructive
   requires decoder.lp7F, decoder.lp7E
@@ -64,24 +64,24 @@ test "5.16 the host sets the date and time" {
   host poll every 200ms
   host expect link up within 30s
 
-  # Sent to 00, the clock change is answered by no machine and still taken: March 1 2030, 09:15:00.
-  host send lp 7F data 03012030091500 to 00
+  # Sent to 00, the clock change is answered by no machine and still taken: three days from now, 12:00:00.
+  host send lp 7F data clock+3d to 00
   host send lp 7E
-  host expect field month of lp 7E == 3
-  host expect field day of lp 7E == 1
-  host expect field year of lp 7E == 2030
-  host expect field hour of lp 7E == 9
+  host expect field month of lp 7E == clock+3d.month
+  host expect field day of lp 7E == clock+3d.day
+  host expect field year of lp 7E == clock+3d.year
+  host expect field hour of lp 7E == clock+3d.hour
 
   # Addressed to the machine, the clock change is acknowledged; read back, it holds what was sent.
-  # The date is June 15 2031 and the time 10:30:00.
-  host send lp 7F data 06152031103000
+  # The date is the day after tomorrow and the time 12:00:00.
+  host send lp 7F data clock+2d
   host send lp 7E
-  host expect field month of lp 7E == 6
-  host expect field day of lp 7E == 15
-  host expect field year of lp 7E == 2031
-  host expect field hour of lp 7E == 10
-  host expect field minute of lp 7E <= 31
+  host expect field month of lp 7E == clock+2d.month
+  host expect field day of lp 7E == clock+2d.day
+  host expect field year of lp 7E == clock+2d.year
+  host expect field hour of lp 7E == clock+2d.hour
+  host expect field minute of lp 7E <= clock+2d.minute + 1
 
   note "The machine's own configuration screen then shows the time sent plus the time since."
-  note "A copy of the command with a broken check sequence is ignored or refused; this build cannot send one. Set the clock back to the right time when the case is done."
+  note "A copy of the command with a broken check sequence is ignored or refused; this build cannot send one. The host puts the real time back when the case ends."
 }

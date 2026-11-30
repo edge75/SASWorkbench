@@ -235,15 +235,15 @@ test "3.19 a global broadcast acknowledges" {
   host send gp draws handpay_is_pending
   host send lp 1B
   host expect field amount of lp 1B != 0
-  host send lp 7F data 06152031103000 to 00
+  host send lp 7F data clock+2d to 00
   host send lp 1B
   # All zeros is the hand pay queue rule (SAS 6.02 7.8.1); libsas answers it from v5.4.6.14 (quixantplc/libsas#258).
   host expect field amount of lp 1B == 0
-  host send lp 7F data 06152031103000 to 00
+  host send lp 7F data clock+2d to 00
 
   # The broadcast between the machine's own general polls moves the queue on and is never answered.
   host send gp draws change_lamp_on
-  host send lp 7F data 06152031103000 to 00
+  host send lp 7F data clock+2d to 00
   host send gp draws change_lamp_off
 
   host poll every 200ms
@@ -251,5 +251,5 @@ test "3.19 a global broadcast acknowledges" {
   host expect exception handpay_was_reset within 15s
 
   note "The note the hand pay was made with is reported after the change lamp; what it is reported as depends on the machine's reporting, so it is left to the round."
-  note "The broadcast sets the machine's clock to June 15 2031, hence destructive: set it back when the case is done."
+  note "The broadcast sets the machine's clock to the day after tomorrow, hence destructive; the host puts the real time back when the case ends."
 }

@@ -1184,3 +1184,18 @@ Approved by the user on 2026-11-26 ("generatore casuale guidato dallo script per
   `machine.progressives` (whether a level is stand-alone is in the demo's NVRAM option, which nothing here reads).
 
 The design note is `docs/M9-demo-scripted-outcomes.md`.
+
+## D65 — A case sets the clock relative to today, and the host always puts the real time back
+
+Taken by the user on 2026-11-29, after a demo run left the laptop's clock in 2031 and broke TLS for every session on it.
+
+* **A case never sends a fixed date with $7F**: it writes `data clock+<n>d`, today plus n days with the time of day fixed
+  at 12:00:00, and asserts on `clock+<n>d.<field>`. Today is read once per case from the real time.
+* **The host always puts the real time back**: the first clock-setting send of a case records the real time and starts a
+  stopwatch; when the case ends, on a pass, a failure or a cancelled run, the host ends any sequence, sends $7F addressed
+  to the machine with that time plus the elapsed time, falls back to a broadcast if unanswered, and reads it back with $7E.
+* **The host never touches the Windows clock itself**: no administrator rights, no hidden workaround. If the clock cannot
+  be put back (the link is gone, the machine is at address 0), the case ends in error with "clock NOT restored", the run
+  repeats it at the end with the real time, and suggests `w32tm /resync`.
+* **Known for M9 and accepted**: the intermittent 10.6.6 software-tree flake, and the 44 deliberate skips of the software
+  tree (D62, D64).
