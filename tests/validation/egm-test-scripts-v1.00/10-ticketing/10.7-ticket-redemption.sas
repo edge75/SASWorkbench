@@ -286,6 +286,7 @@ test "10.7.9 the total ticket in meter counts every kind of ticket" {
 
 test "10.7.10 the cashable ticket in meter includes non-restricted promotional tickets" {
   tag @egm-test-scripts @chapter-10 @needs-stimulus @needs-a-person
+  machine validation secure_enhanced
   requires stimulus.ticket, stimulus.settle
   requires decoder.lp4C, decoder.lp70, decoder.lp71, decoder.lp6F, decoder.lpAF
   requires host.compare_replies, host.meter_arithmetic
@@ -336,6 +337,7 @@ test "10.7.10 the cashable ticket in meter includes non-restricted promotional t
 
 test "10.7.11 the cashable-only meter excludes promotional tickets" {
   tag @egm-test-scripts @chapter-10 @needs-stimulus @needs-a-person
+  machine validation secure_enhanced
   requires stimulus.ticket, stimulus.settle
   requires decoder.lp4C, decoder.lp70, decoder.lp71, decoder.lp6F, decoder.lpAF
   requires host.compare_replies, host.meter_arithmetic
@@ -449,6 +451,7 @@ test "10.7.12 restricted promotional tickets credit meter 002A" {
 
 test "10.7.13 non-restricted promotional tickets credit meter 002B" {
   tag @egm-test-scripts @chapter-10 @needs-stimulus @needs-a-person
+  machine validation secure_enhanced
   requires stimulus.ticket, stimulus.settle
   requires decoder.lp4C, decoder.lp70, decoder.lp71, decoder.lp6F, decoder.lpAF
   requires host.compare_replies, host.meter_arithmetic
@@ -497,6 +500,7 @@ test "10.7.13 non-restricted promotional tickets credit meter 002B" {
 
 test "10.7.14 cashable tickets in are counted in cents and quantity" {
   tag @egm-test-scripts @chapter-10 @needs-stimulus @needs-a-person
+  machine validation secure_enhanced
   requires stimulus.ticket, stimulus.settle
   requires decoder.lp4C, decoder.lp70, decoder.lp71, decoder.lp6F, decoder.lpAF
   requires host.compare_replies, host.meter_arithmetic
