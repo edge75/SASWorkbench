@@ -83,16 +83,17 @@ test "12.4 the extended information by denomination gives no group and no levels
 
   host send lp B2
   host expect field count of lp B2 >= 2
-  host send lp B0 data 0401B50000
+  host remember field denominations[0].denomination of lp B2 as denomination
+  host send lp B0 with denomination=saved.denomination base_command=$B5 base_data=0000
   host expect field base_command of lp B0 == 0xB5
-  host expect field denomination of lp B0 == 1
+  host expect field denomination of lp B0 == saved.denomination
   host expect field game_number of lp B0 == 0
   host expect field progressive_group of lp B0 == 0
   host expect field progressive_levels of lp B0 == 0
   host send lp 56
   host expect field count of lp 56 >= 1
 
-  note "Before the run, enable every player denomination. The steps ask for game zero at one cent; ask instead at the denomination currently in use."
+  note "Before the run, enable every player denomination. The steps ask for game zero at one cent; this case asks at the first denomination the machine reports enabled."
   note "The answer wraps $B5 behind the preamble: the machine's address without the wakeup bit, $B0, a length equal to the reply's size less five, the denomination asked for, $B5, the inner length, game 0000, the maximum bet in game credits, group 00, levels 00000000, and the game name. For game zero the maximum bet is the largest wager any game allows."
   note "Repeat for every player denomination the machine reports: the maximum bet is the largest wager any game allows at that denomination. Then, at the selected denomination, ask for the selected game from the enabled list: the maximum bet is that game's."
   note "Run only on a machine that reports multi-denomination support (9.1)."

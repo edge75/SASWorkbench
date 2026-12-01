@@ -594,7 +594,7 @@ public static partial class ScriptParser
                     return;
                 }
 
-                test.Steps.Add(EndsWithoutWakeup(words) ? ReadSendWithoutWakeup(words, location) : ReadSend(words, location, relativeDate: true));
+                test.Steps.Add(EndsWithoutWakeup(words) ? ReadSendWithoutWakeup(words, location) : ReadSend(words, location, relativeDate: true, test: test));
                 return;
 
             case "channel":
@@ -822,7 +822,8 @@ public static partial class ScriptParser
         };
     }
 
-    private static SendLongPollStep ReadSend(string[] words, SourceLocation location, bool relativeDate = false)
+    private static SendLongPollStep ReadSend(
+        string[] words, SourceLocation location, bool relativeDate = false, TestBuilder? test = null)
     {
         // host send lp 1F [data 0102]
         if (words.Length < 4 || !words[2].Equals("lp", StringComparison.OrdinalIgnoreCase))
@@ -843,7 +844,7 @@ public static partial class ScriptParser
             broadcast: SasLayouts.For(command)?.Broadcast == true ? command : null);
 
         if (words.Length > 4 && words[4].Equals("with", StringComparison.OrdinalIgnoreCase))
-            return ReadSendWithFields(words, location, command) with { To = to, When = when };
+            return ReadSendWithFields(words, location, command, test) with { To = to, When = when };
 
         byte[] data = [];
         if (words.Length > 4)
@@ -957,7 +958,7 @@ public static partial class ScriptParser
     /// A length byte the layout begins with is filled in from what follows unless it is given.
     /// </remarks>
     private static SendLongPollStep ReadSendWithFields(
-        string[] words, SourceLocation location, byte command)
+        string[] words, SourceLocation location, byte command, TestBuilder? test)
     {
         SasMessageLayout? layout = SasLayouts.For(command);
         if (layout is null)
@@ -976,6 +977,7 @@ public static partial class ScriptParser
                 "expected: host send lp <code> with <field>=<value> [<field>=<value>...]");
 
         var values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        var fromSaved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (string word in words[5..])
         {
             string[] pair = word.Split('=', 2);
@@ -989,6 +991,21 @@ public static partial class ScriptParser
                 throw new ScriptParseException(location,
                     $"long poll ${command:X2} has no field '{field}'. It carries: "
                     + string.Join(", ", NamesOf(layout.Request)));
+            }
+
+            // A remembered value is filled in as the step runs; zero stands in so the layout is checked now.
+            if (pair[1].StartsWith("saved.", StringComparison.OrdinalIgnoreCase))
+            {
+                fromSaved[field] = ReadSavedField(test, pair[1], location);
+                values[field] = 0L;
+                continue;
+            }
+
+            // A field of raw bytes, such as the preamble's base data, is written in hex.
+            if (IsRawField(layout.Request, field))
+            {
+                values[field] = ParseHex(pair[1], location);
+                continue;
             }
 
             if (!SasNames.TryResolveFieldValue(pair[1], out long value))
@@ -1017,8 +1034,31 @@ public static partial class ScriptParser
         return new SendLongPollStep(location, command, buffer[..length])
         {
             NamedData = string.Join(' ', words[5..]),
+            Fields = fromSaved.Count > 0 ? values : null,
+            SavedFields = fromSaved.Count > 0 ? fromSaved : null,
         };
     }
+
+    /// <summary>Reads a field's <c>saved.&lt;name&gt;</c>, refused outside a plain send and for a name not yet remembered.</summary>
+    private static string ReadSavedField(TestBuilder? test, string token, SourceLocation location)
+    {
+        if (test is null)
+            throw new ScriptParseException(location,
+                $"'{token}' is sent only by a plain 'host send lp <code> with <field>=saved.<name> [to <address>]'");
+
+        string name = token["saved.".Length..];
+        if (!test.Saved.Contains(name))
+            throw new ScriptParseException(location,
+                $"'saved.{name}' was not remembered earlier in this case. Remember it first with "
+                + "'host remember field <field> as <name>'");
+
+        return name;
+    }
+
+    /// <summary>True for a top-level request field carried as raw bytes.</summary>
+    private static bool IsRawField(IReadOnlyList<SasField> fields, string name) =>
+        fields.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))
+            is { Encoding: SasFieldEncoding.Raw };
 
     private static ScriptStep ReadExpect(TestBuilder test, string[] words, SourceLocation location)
     {

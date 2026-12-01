@@ -823,6 +823,8 @@ public sealed partial class ScriptRunner
 
                 WaitStep wait => Wait(wait, at),
 
+                SendLongPollStep { SavedFields: not null } send => SendSaved(send, saved, engine, answered, at),
+
                 SendLongPollStep send => Send(send with { Data = ClockData(send.Command, send.Data, send.ClockDays) }, engine, answered, at),
 
                 SendLongPollDrawsEventStep draws => SendForEvent(draws, engine, at),
@@ -1190,6 +1192,55 @@ public sealed partial class ScriptRunner
     {
         Thread.Sleep(step.Duration);
         return new StepResult(step.Location, step.Describe(), Verdict.Pass, At: at);
+    }
+
+    /// <summary>Fills a send's remembered fields and sends it, or fails it unsent when a value is missing or does not fit.</summary>
+    private StepResult SendSaved(
+        SendLongPollStep step, SavedValues saved, PollEngine engine, AnsweredPolls answered, TimeSpan at)
+    {
+        if (FillSaved(step, saved, out string? why, out bool missing) is { } data)
+            return Send(step with { Data = ClockData(step.Command, data, null) }, engine, answered, at);
+
+        // A value never taken was already failed where it was not taken, as a comparison with it is skipped.
+        return new StepResult(step.Location, step.Describe(), missing ? Verdict.Skip : Verdict.Fail,
+            Expected: "a reply", Actual: "not sent", Reason: why, At: at) { IsAssertion = !missing };
+    }
+
+    /// <summary>The send's data with each remembered field filled in, or null and why not.</summary>
+    private static byte[]? FillSaved(SendLongPollStep step, SavedValues saved, out string? why, out bool missing)
+    {
+        why = null;
+        missing = false;
+        var values = new Dictionary<string, object>(step.Fields!, StringComparer.OrdinalIgnoreCase);
+        foreach ((string field, string name) in step.SavedFields!)
+        {
+            if (saved.Recall(name) is not { } value)
+            {
+                why = saved.WhyMissing(name);
+                missing = true;
+                return null;
+            }
+
+            if (value.Number is not { } number)
+            {
+                why = $"saved.{name} is {value.ToHex()}, which is not a number for '{field}'";
+                return null;
+            }
+
+            values[field] = number;
+        }
+
+        var buffer = new byte[HostMessage.MaxSymbols];
+        try
+        {
+            int length = SasMessageEncoder.WriteRequestData(SasLayouts.For(step.Command)!, values, buffer);
+            return buffer[..length];
+        }
+        catch (Exception problem) when (problem is InvalidOperationException or ArgumentOutOfRangeException)
+        {
+            why = $"long poll ${step.Command:X2} cannot carry the remembered value: {problem.Message}";
+            return null;
+        }
     }
 
     private static StepResult Send(

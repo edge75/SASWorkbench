@@ -170,17 +170,16 @@ public sealed partial class FakeEgm
         lock (_gate)
         {
             paid = _handpay;
-            _handpay = null;
-        }
+            if (paid is null)
+                return false;
 
-        if (paid is null)
-            return false;
+            // Cleared and reset with the library in one step, so an escrow released meanwhile cannot start a hand pay the library never registers.
+            _handpay = null;
+            _ = ResetWithLibraryLocked();
+        }
 
         MeterHandpay(paid);
         ValidateHandpay(paid);
-
-        lock (_gate)
-            _ = ResetWithLibraryLocked();
         return true;
     }
 
