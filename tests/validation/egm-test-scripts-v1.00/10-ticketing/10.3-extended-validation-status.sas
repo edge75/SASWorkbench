@@ -364,6 +364,10 @@ test "10.3.13 ticket data is set" {
   host expect link up within 30s
   host forget exceptions within 2s
 
+  # The $7C location and address lines are emptied first, as $7C lines left by an earlier case print in place of $7D's.
+  host send lp 7C data 06000001000200
+  host expect field ticket_data_status of lp 7C == 1
+
   # Host 1, thirty days, then DATA CASINO, 2 DATA ROAD and DATAVILLE.
   host send lp 7D data 2501001E0B4441544120434153494E4F0B32204441544120524F4144094441544156494C4C45
   host expect field ticket_data_status of lp 7D == 1
@@ -388,6 +392,10 @@ test "10.3.14 ticket data addressed to everybody" {
   host poll every 200ms
   host expect link up within 30s
   host forget exceptions within 2s
+
+  # The $7C location and address lines are emptied first, as $7C lines left by an earlier case print in place of $7D's.
+  host send lp 7C data 06000001000200
+  host expect field ticket_data_status of lp 7C == 1
 
   # Host 2, thirty days, then OLD CASINO, 3 OLD ROAD and OLDVILLE, to address 00.
   host send lp 7D data 2202001E0A4F4C4420434153494E4F0A33204F4C4420524F4144084F4C4456494C4C45 to 00
