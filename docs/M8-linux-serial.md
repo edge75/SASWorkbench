@@ -46,8 +46,11 @@ It opens one port, does the same mark/space read-back, and puts the port's setti
 1 when the port cannot carry the wakeup bit. A short name (`ttyS4`) is looked up under `/dev`. Do
 not probe a port another program is using: its settings change for a moment.
 
-The driver name comes from sysfs and tells an on-board UART (`serial8250`) from a USB adapter
-(`ftdi_sio`, `pl2303`, `cp210x`, …). **USB adapters are unmeasured.**
+The driver name comes from sysfs and tells an on-board UART (`serial8250`, `serial` for a PCI
+serial card such as the IQON-3's, `dw-apb-uart`) from a USB adapter (`ftdi_sio`, `pl2303`, `cp210x`,
+…). **USB adapters are unmeasured.** It is looked up by the device's number, not its name, because
+some boards rename their nodes at start-up: on the IQON-3, `/dev/ttyS4` and `/dev/ttyS5` are the
+kernel's `ttyS8` and `ttyS9`.
 
 ## What is supported
 
@@ -79,7 +82,7 @@ Not done yet. It measures the product on the board against two existing numbers:
    9-bit bridge from 20-11.
 3. **Permissions.** `ls -l /dev/ttyS4`; the user must be in `dialout`, or run with `sudo -n`.
 4. **Probe**, demo running: `~/sasctl-linux/sasctl probe --serial /dev/ttyS4`. Expect
-   `carries the wakeup bit` and `driver serial8250`. Never probe `ttyS5` while the demo has it.
+   `carries the wakeup bit` and `driver serial` (measured 2026-12-02). Never probe `ttyS5` while the demo has it.
 5. **Link up and general poll:**
    `~/sasctl-linux/sasctl run tests/regression/wire/link-comes-up.sas --serial /dev/ttyS4 --report jsonl,html`.
 6. **1C in a loop and door exceptions:** run the same `door-1c.sas` the 23-11 IQ-2 run used

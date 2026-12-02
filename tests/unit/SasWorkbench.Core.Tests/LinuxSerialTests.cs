@@ -309,6 +309,94 @@ public class LinuxKernelSerialTests
         Assert.Throws<TransportRefusedException>(transport.Open);
     }
 
+    [Fact]
+    public void A_device_number_is_read_from_the_node_itself()
+    {
+        Assert.SkipUnless(LinuxTermiosDevice.IsSupported, "Needs the Linux kernel's terminal requests.");
+
+        using var sysfs = new FakeSysfs();
+        Assert.Equal((1u, 3u), LinuxTermiosDevice.DeviceNumberOf("/dev/null"));
+        Assert.Null(LinuxTermiosDevice.DeviceNumberOf(sysfs.PlainFile("ttyS4")));
+        Assert.Null(LinuxTermiosDevice.DeviceNumberOf("/dev/ttyNOSUCH9"));
+    }
+
+    /// <summary>
+    /// Some boards rename their serial device nodes at boot (on the IQON-3, /dev/ttyS4 is the kernel's ttyS8),
+    /// so the driver must be found from the node's device number, not from its file name. The fake sysfs gives
+    /// /dev/null's number (1:3) one port and the name "null" another; the number must win. The port is laid out
+    /// as Linux 6.5 and later do it: the tty's device carries the generic serial-base "port" driver, under a
+    /// serial-base "ctrl", under the PCI card whose driver is the one worth naming.
+    /// </summary>
+    [Fact]
+    public void A_renamed_device_node_reports_the_driver_of_its_own_card()
+    {
+        Assert.SkipUnless(LinuxTermiosDevice.IsSupported, "Needs the Linux kernel's terminal requests.");
+
+        using var sysfs = new FakeSysfs();
+        sysfs.Device("devices/pci/0000:05:00.2", "pci", "serial");
+        sysfs.Device("devices/pci/0000:05:00.2/0000:05:00.2:0", "serial-base", "ctrl");
+        sysfs.Device("devices/pci/0000:05:00.2/0000:05:00.2:0/0000:05:00.2:0.4", "serial-base", "port");
+        sysfs.Link("dev/char/1:3/device", "devices/pci/0000:05:00.2/0000:05:00.2:0/0000:05:00.2:0.4");
+        sysfs.Device("devices/platform/other", "platform", "the_wrong_port");
+        sysfs.Link("class/tty/null/device", "devices/platform/other");
+
+        Assert.Equal("serial", LinuxTermiosDevice.DriverOf("/dev/null", sysfs.Root));
+    }
+
+    [Fact]
+    public void A_port_without_the_serial_base_layer_reports_its_own_driver()
+    {
+        Assert.SkipUnless(LinuxTermiosDevice.IsSupported, "Needs the Linux kernel's terminal requests.");
+
+        using var sysfs = new FakeSysfs();
+        sysfs.Device("devices/platform/serial8250", "platform", "serial8250");
+        sysfs.Link("dev/char/1:3/device", "devices/platform/serial8250");
+
+        Assert.Equal("serial8250", LinuxTermiosDevice.DriverOf("/dev/null", sysfs.Root));
+    }
+
+    [Fact]
+    public void A_path_that_is_not_a_device_node_is_looked_up_by_its_name()
+    {
+        Assert.SkipUnless(LinuxTermiosDevice.IsSupported, "Needs the Linux kernel's terminal requests.");
+
+        using var sysfs = new FakeSysfs();
+        sysfs.Device("devices/usb/1-1:1.0/ttyUSB0", "usb-serial", "ftdi_sio");
+        sysfs.Link("class/tty/ttyUSB0/device", "devices/usb/1-1:1.0/ttyUSB0");
+
+        Assert.Equal("ftdi_sio", LinuxTermiosDevice.DriverOf(sysfs.PlainFile("ttyUSB0"), sysfs.Root));
+        Assert.Null(LinuxTermiosDevice.DriverOf("/dev/null", sysfs.Root));
+    }
+
+    private sealed class FakeSysfs : IDisposable
+    {
+        public string Root { get; } = Directory.CreateTempSubdirectory("sawb-sysfs-").FullName;
+
+        public void Device(string relativePath, string bus, string driverName)
+        {
+            string driver = Directory.CreateDirectory(Path.Combine(Root, "bus", bus, "drivers", driverName)).FullName;
+            string device = Directory.CreateDirectory(Path.Combine(Root, relativePath)).FullName;
+            Directory.CreateSymbolicLink(Path.Combine(device, "driver"), driver);
+        }
+
+        public void Link(string relativeLink, string relativeTarget)
+        {
+            string link = Path.Combine(Root, relativeLink);
+            Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+            Directory.CreateSymbolicLink(link, Path.Combine(Root, relativeTarget));
+        }
+
+        public string PlainFile(string name)
+        {
+            string path = Path.Combine(Root, "files", name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "");
+            return path;
+        }
+
+        public void Dispose() => Directory.Delete(Root, recursive: true);
+    }
+
     private sealed class PseudoTerminal : IDisposable
     {
         private readonly int _master;
