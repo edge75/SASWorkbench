@@ -153,18 +153,81 @@ public sealed class LinuxTermiosDevice : ITermiosDevice
     }
 
     /// <summary>Reads the driver name from sysfs, which tells an on-board UART from a USB adapter.</summary>
-    public static string? DriverOf(string path)
+    public static string? DriverOf(string path) => DriverOf(path, "/sys");
+
+    /// <summary>Looks the driver up by the device's own number, so a renamed device node still finds its port.</summary>
+    public static string? DriverOf(string path, string sysfsRoot)
     {
+        string tty = DeviceNumberOf(path) is (uint major, uint minor)
+            ? System.IO.Path.Combine(sysfsRoot, "dev", "char", $"{major}:{minor}")
+            : System.IO.Path.Combine(sysfsRoot, "class", "tty", System.IO.Path.GetFileName(path));
+
+        // Since Linux 6.5 a serial port's device carries the generic serial-base driver; the UART's own is on an ancestor.
+        string? device = RealPath(System.IO.Path.Combine(tty, "device"));
+        for (int depth = 0; device is not null && depth < 4; depth++)
+        {
+            string? driver = RealPath(System.IO.Path.Combine(device, "driver"));
+            if (driver is null)
+                return null;
+            if (!IsSerialBase(driver))
+                return System.IO.Path.GetFileName(driver);
+            device = System.IO.Path.GetDirectoryName(device);
+        }
+
+        return null;
+    }
+
+    private static bool IsSerialBase(string driver) =>
+        System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(driver))) == "serial-base";
+
+    private static string? RealPath(string path)
+    {
+        nint resolved;
         try
         {
-            string name = System.IO.Path.GetFileName(path);
-            var link = new DirectoryInfo($"/sys/class/tty/{name}/device/driver");
-            return link.ResolveLinkTarget(returnFinalTarget: true)?.Name;
+            resolved = realpath(path, 0);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
             return null;
         }
+
+        if (resolved == 0)
+            return null;
+        try
+        {
+            return Marshal.PtrToStringUTF8(resolved);
+        }
+        finally
+        {
+            free(resolved);
+        }
+    }
+
+    /// <summary>The major and minor number of a character device, or null when the path is not one.</summary>
+    public static (uint Major, uint Minor)? DeviceNumberOf(string path)
+    {
+        const int AT_FDCWD = -100;
+        const uint STATX_TYPE = 0x0001;
+        const int S_IFMT = 0xF000;
+        const int S_IFCHR = 0x2000;
+
+        byte[] buffer = new byte[256];
+        try
+        {
+            if (statx(AT_FDCWD, path, 0, STATX_TYPE, buffer) != 0)
+                return null;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return null;
+        }
+
+        int mode = BitConverter.ToUInt16(buffer, 28);
+        if ((mode & S_IFMT) != S_IFCHR)
+            return null;
+
+        return (BitConverter.ToUInt32(buffer, 128), BitConverter.ToUInt32(buffer, 132));
     }
 
     private void Check(int result, string what)
@@ -180,6 +243,15 @@ public sealed class LinuxTermiosDevice : ITermiosDevice
 
     [DllImport("libc", SetLastError = true)]
     private static extern int close(int fd);
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern nint realpath([MarshalAs(UnmanagedType.LPUTF8Str)] string path, nint resolved);
+
+    [DllImport("libc")]
+    private static extern void free(nint pointer);
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int statx(int dirfd, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, uint mask, byte[] buffer);
 
     [DllImport("libc", SetLastError = true)]
     private static extern nint read(int fd, ref byte buffer, nint count);
