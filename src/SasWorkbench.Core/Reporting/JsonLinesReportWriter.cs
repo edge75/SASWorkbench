@@ -138,6 +138,7 @@ public sealed class JsonLinesReportWriter : IReportWriter
         stimulus = p.Stimulus.ToString(),
         caveat = p.Caveat,
         wakeupBitCaptured = p.WakeupBitCaptured,
+        wakeupBitHeard = p.WakeupBitHeard,
 
         // The arrangement, which is what makes "which host should have sent this poll" and "which
         // host owns this exception" answerable from the file rather than only from the terminal.

@@ -37,8 +37,13 @@ public enum TransportFidelity
 /// </param>
 /// <param name="Fidelity">How much weight a pass on this link carries.</param>
 /// <param name="Caveat">One sentence a report can print next to the verdict, when there is one.</param>
+/// <param name="HearsWakeupBit">
+/// False when the link sends the wakeup bit but cannot tell whether a received byte carried it, so a
+/// machine's loop-break chirp cannot be told from data.
+/// </param>
 public sealed record TransportCapabilities(
     TransportKind Kind,
     bool CarriesWakeupBit,
     TransportFidelity Fidelity,
-    string? Caveat = null);
+    string? Caveat = null,
+    bool HearsWakeupBit = true);

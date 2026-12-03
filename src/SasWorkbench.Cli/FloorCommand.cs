@@ -517,6 +517,7 @@ internal static class FloorCommand
                     + "records what came back.")
                 {
                     Channels = SasChannelPlan.Only(engine.Channel, round[0]).Describe(),
+                    WakeupBitHeard = link.Capabilities.HearsWakeupBit,
                 },
             ],
             Tests =

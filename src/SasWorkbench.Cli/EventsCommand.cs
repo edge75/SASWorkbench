@@ -488,6 +488,7 @@ internal static class EventsCommand
             // record needs is that one: every category reaches the only host there is. Marked as
             // not read, because nothing here asked the machine what its own map is.
             Channels = SasChannelPlan.Only(engine.Channel, engine.Address).Describe(),
+            WakeupBitHeard = transport.Capabilities.HearsWakeupBit,
         };
 
         var started = DateTimeOffset.UtcNow;

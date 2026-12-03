@@ -19,9 +19,18 @@ public sealed class CapabilitySet
 {
     private readonly Dictionary<string, string?> _values;
 
+    // Why a capability was taken away, so the tests that need it skip with that reason.
+    private readonly Dictionary<string, string> _withheld;
+
     public CapabilitySet(IEnumerable<KeyValuePair<string, string?>> values)
+        : this(values, [])
+    {
+    }
+
+    private CapabilitySet(IEnumerable<KeyValuePair<string, string?>> values, IEnumerable<KeyValuePair<string, string>> withheld)
     {
         _values = new Dictionary<string, string?>(values, StringComparer.OrdinalIgnoreCase);
+        _withheld = new Dictionary<string, string>(withheld, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Nothing is available. Every requirement is unmet.</summary>
@@ -44,7 +53,7 @@ public sealed class CapabilitySet
         {
             [key] = value,
         };
-        return new CapabilitySet(copy);
+        return new CapabilitySet(copy, _withheld.Where(w => !string.Equals(w.Key, key, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>Adds several capabilities, returning a new set.</summary>
@@ -53,7 +62,16 @@ public sealed class CapabilitySet
         var copy = new Dictionary<string, string?>(_values, StringComparer.OrdinalIgnoreCase);
         foreach ((string key, string? value) in more)
             copy[key] = value;
-        return new CapabilitySet(copy);
+        return new CapabilitySet(copy, _withheld.Where(w => !copy.ContainsKey(w.Key)));
+    }
+
+    /// <summary>Takes a capability away, returning a new set whose unmet requirement gives <paramref name="reason"/>.</summary>
+    public CapabilitySet Without(string key, string reason)
+    {
+        var copy = new Dictionary<string, string?>(_values, StringComparer.OrdinalIgnoreCase);
+        copy.Remove(key);
+        var withheld = new Dictionary<string, string>(_withheld, StringComparer.OrdinalIgnoreCase) { [key] = reason };
+        return new CapabilitySet(copy, withheld);
     }
 
     /// <summary>
@@ -63,7 +81,9 @@ public sealed class CapabilitySet
     {
         if (!_values.TryGetValue(requirement.Key, out string? actual))
         {
-            reason = $"this environment provides no '{requirement.Key}'";
+            reason = _withheld.TryGetValue(requirement.Key, out string? why)
+                ? why
+                : $"this environment provides no '{requirement.Key}'";
             return false;
         }
 
@@ -121,6 +141,13 @@ public sealed record MachineAnswers(
 /// <summary>Works out what this machine and this build can do.</summary>
 public static partial class CapabilityProbe
 {
+    /// <summary>The host can listen to a quiet line for the machine's loop-break chirp.</summary>
+    public const string Chirp = "host.chirp";
+
+    /// <summary>Why a link that cannot see the wakeup bit on received bytes cannot hear a chirp.</summary>
+    public const string ChirpUnheard =
+        "this link does not report the wakeup bit on received bytes, so a chirp cannot be told from its address byte sent as data";
+
     /// <summary>
     /// Everything that is true regardless of which machine is on the other end of the link.
     /// </summary>
@@ -156,7 +183,7 @@ public static partial class CapabilityProbe
             // In a sequence the host can listen to a quiet line for the loop-break chirp, send a poll
             // whose address byte carries no wakeup bit, and time how often an exception comes again.
             // Every transport this build opens carries the bit per symbol, so each can leave it off.
-            ["host.chirp"] = "yes",
+            [Chirp] = "yes",
             ["host.poll_without_wakeup"] = "yes",
             ["host.timing"] = "yes",
 

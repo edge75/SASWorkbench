@@ -15,6 +15,13 @@ public sealed partial class ScriptRunner
     /// <summary>Listens to the quiet line for the chirp's cadence, or for nothing at all.</summary>
     private static StepResult ExpectChirp(ExpectChirpStep step, PollEngine engine, SasAddress? machine, TimeSpan at)
     {
+        // A step outside a case that declares host.chirp still must not fail a machine the link cannot hear.
+        if (!step.Negated && !engine.HearsWakeupBit)
+        {
+            return new StepResult(step.Location, step.Describe(), Verdict.Skip,
+                Expected: null, Actual: null, Reason: CapabilityProbe.ChirpUnheard, At: at) { IsAssertion = true };
+        }
+
         // The machine's own address, not whichever address the last poll was sent to.
         byte address = (machine ?? engine.Round[0]).Value;
         bool IsChirp(HeardMessage message) =>

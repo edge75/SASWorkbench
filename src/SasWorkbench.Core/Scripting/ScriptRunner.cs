@@ -255,6 +255,9 @@ public sealed partial class ScriptRunner
                 .With($"transport.{environment.HostTransport.Capabilities.Kind}"
                     .ToLowerInvariant(), "yes");
 
+            if (!environment.HostTransport.Capabilities.HearsWakeupBit)
+                capabilities = capabilities.Without(CapabilityProbe.Chirp, CapabilityProbe.ChirpUnheard);
+
             // Opted into by name rather than probed. Finding out whether a machine honours
             // real-time event reporting means turning it on, and turning it on changes how that
             // machine answers every general poll afterwards — so a run says so on the command
@@ -275,6 +278,7 @@ public sealed partial class ScriptRunner
                 Channels = environment.Channels?.Describe() ?? test.Channels?.ToString(),
                 ChannelsRead = environment.Channels is not null,
                 ChannelRefusal = environment.ChannelRefusal,
+                WakeupBitHeard = environment.HostTransport.Capabilities.HearsWakeupBit,
 
                 //  And on a floor, how many machines each host had. The arrangement above is one
                 //  machine's, so without this a run of a hundred reads back as a run of that one.

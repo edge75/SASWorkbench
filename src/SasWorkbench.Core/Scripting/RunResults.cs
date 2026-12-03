@@ -138,6 +138,9 @@ public sealed record RunProvenance(
     /// </remarks>
     public bool WakeupBitCaptured { get; init; } = true;
 
+    /// <summary>False when the link sent the wakeup bit but could not see it on what it received, as on a serial port.</summary>
+    public bool WakeupBitHeard { get; init; } = true;
+
     /// <summary>
     /// How the machine was divided between hosts: a poll address per channel, and the channel
     /// owning each category.

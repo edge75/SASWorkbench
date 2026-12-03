@@ -753,6 +753,72 @@ public class ScriptRunnerTests
         return runner.Run(ScriptParser.Parse(script, "runner.sas").Tests[0]);
     }
 
+    /// <summary>
+    /// A serial port reads every received byte as data, so a chirp would arrive as the machine's
+    /// bare address byte. A case that listens for one is skipped with that reason, never failed, and
+    /// the run's record says the link did not hear the wakeup bit.
+    /// </summary>
+    [Fact]
+    public void A_case_needing_the_chirp_is_skipped_on_a_link_that_cannot_hear_the_wakeup_bit()
+    {
+        TestOutcome result = RunOver(inner => new UnheardWakeupLine(inner), """
+            requires host.chirp, host.poll_sequence
+            host connect loopback address 01
+            host poll every 20ms
+            host expect link up within 2s
+            host poll sequence
+            host expect chirp within 1s
+            """);
+
+        Assert.Equal(Verdict.Skip, result.Verdict);
+        Assert.Equal($"host.chirp: {CapabilityProbe.ChirpUnheard}", result.SkipReason);
+        Assert.False(result.Provenance!.WakeupBitHeard);
+    }
+
+    /// <summary>A case that forgot to declare host.chirp still skips at the step rather than failing the machine.</summary>
+    [Fact]
+    public void The_chirp_step_itself_skips_on_a_link_that_cannot_hear_the_wakeup_bit()
+    {
+        TestOutcome result = RunOver(inner => new UnheardWakeupLine(inner), """
+            host connect loopback address 01
+            host poll every 20ms
+            host expect link up within 2s
+            host poll sequence
+            host expect chirp within 1s
+            """);
+
+        StepResult chirp = result.Steps.Single(s => s.Description.StartsWith("expect chirp", StringComparison.Ordinal));
+        Assert.Equal(Verdict.Skip, chirp.Verdict);
+        Assert.Equal(CapabilityProbe.ChirpUnheard, chirp.Reason);
+        Assert.NotEqual(Verdict.Fail, result.Verdict);
+    }
+
+    /// <summary>Sends the wakeup bit but strips it from everything received, as a serial port does.</summary>
+    private sealed class UnheardWakeupLine(ISasTransport inner) : ISasTransport
+    {
+        public string Description => inner.Description;
+
+        public TransportCapabilities Capabilities => inner.Capabilities with { HearsWakeupBit = false };
+
+        public bool IsConnected => inner.IsConnected;
+
+        public void Open() => inner.Open();
+
+        public void Close() => inner.Close();
+
+        public void Write(ReadOnlySpan<SasSymbol> symbols) => inner.Write(symbols);
+
+        public int Read(Span<SasSymbol> destination, TimeSpan timeout)
+        {
+            int read = inner.Read(destination, timeout);
+            for (int i = 0; i < read; i++)
+                destination[i] = SasSymbol.Data8(destination[i].Data);
+            return read;
+        }
+
+        public void Dispose() => inner.Dispose();
+    }
+
     /// <summary>Refuses every write, the way a port with no device behind it does.</summary>
     private sealed class RefusingLine(ISasTransport inner) : ISasTransport
     {
