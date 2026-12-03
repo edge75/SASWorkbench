@@ -832,6 +832,77 @@ public class PollEngineTests
     }
 
     /// <summary>
+    /// A machine that answers a long poll late can send that answer and then, with no silence
+    /// between, its answer to the general poll that followed. Seen on an IQON-3 on 2026-12-03:
+    /// every main-door close delayed a $1C past the host's window, and the door-closed exception
+    /// came glued to it. The host discarded the whole read and the $12 with it, so a door that
+    /// closed seven times was reported closed once.
+    /// </summary>
+    /// <remarks>
+    /// Staged, not timed: the line hands the late answer and the exception back as one read, which
+    /// is exactly what the serial driver delivered on the board.
+    /// </remarks>
+    [Fact]
+    public void An_exception_glued_to_a_late_answer_is_still_reported()
+    {
+        using var bus = new LoopbackBus();
+        byte[] glued = [.. AnswerTo(0x1F), 0x12];
+        var line = new ScriptedLine(bus.Host, (byte)(Address.Value | HostMessage.GeneralPollFlag), glued);
+
+        using var engine = new PollEngine(line, FastOptions());
+        engine.BeginSequence();
+        engine.Start();
+
+        GeneralPollResult drawn = engine.PollGenerally();
+
+        Assert.Equal(GeneralPollOutcome.Exception, drawn.Outcome);
+        Assert.Equal(0x12, drawn.Code);
+        Assert.True(engine.Statistics.SymbolsDiscarded >= AnswerTo(0x1F).Length,
+            $"the late answer was not counted as discarded: {engine.Statistics.SymbolsDiscarded}");
+    }
+
+    /// <summary>
+    /// The same split in a long poll's window: a late answer to an earlier poll followed at once
+    /// by this poll's own answer. The late one is discarded and this one is read.
+    /// </summary>
+    [Fact]
+    public void A_long_poll_answer_glued_to_a_late_answer_is_still_read()
+    {
+        using var bus = new LoopbackBus();
+        byte[] glued = [.. AnswerTo(0x1F), .. AnswerTo(0x2F)];
+        var line = new ScriptedLine(bus.Host, 0x2F, glued);
+
+        using var engine = new PollEngine(line, SpacedOutOptions());
+        engine.Start();
+
+        LongPollResult next = engine.Execute(0x2F, [], LongEnoughToBeReached);
+
+        Assert.Equal(LongPollOutcome.Answered, next.Outcome);
+        Assert.Equal<byte[]>(AnswerTo(0x2F), next.Frame.ToArray());
+    }
+
+    /// <summary>
+    /// What cannot be split at a known boundary is still discarded whole. A read that starts with
+    /// the tail of an answer has no check sequence to mark where it ends, and the byte after it
+    /// could be a check byte as easily as an exception, so it is not guessed at.
+    /// </summary>
+    [Fact]
+    public void A_late_tail_with_no_known_end_is_still_discarded()
+    {
+        using var bus = new LoopbackBus();
+        byte[] tail = [.. AnswerTo(0x1F)[3..], 0x12];
+        var line = new ScriptedLine(bus.Host, (byte)(Address.Value | HostMessage.GeneralPollFlag), tail);
+
+        using var engine = new PollEngine(line, FastOptions());
+        engine.BeginSequence();
+        engine.Start();
+
+        GeneralPollResult drawn = engine.PollGenerally();
+
+        Assert.NotEqual(GeneralPollOutcome.Exception, drawn.Outcome);
+    }
+
+    /// <summary>
     /// A general poll answered in the real-time event format is longer than one byte and carries a
     /// fixed identifier where a long poll's reply carries its command. This build does not decode
     /// that format, so the honest answer is to name it: discarding it would drop a machine event,
