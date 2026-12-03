@@ -232,6 +232,10 @@ public static class JsonLinesReader
         bool wakeup = !element.TryGetProperty("wakeupBitCaptured", out JsonElement captured)
                       || captured.ValueKind != JsonValueKind.False;
 
+        // Absent means heard, as in every run written before the field existed.
+        bool heard = !element.TryGetProperty("wakeupBitHeard", out JsonElement heardBit)
+                     || heardBit.ValueKind != JsonValueKind.False;
+
         // The arrangement is read back as written or not at all. A record that does not carry one
         // leaves it null, and a record that carries one but does not say it was read from the
         // machine is read as declared: claiming a reading the file never made would turn what a
@@ -250,6 +254,7 @@ public static class JsonLinesReader
         return new RunProvenance(transport, weight, backend, Text(element, "caveat"))
         {
             WakeupBitCaptured = wakeup,
+            WakeupBitHeard = heard,
             Channels = channels,
             ChannelsRead = read,
             ChannelRefusal = Text(element, "channelRefusal"),

@@ -294,3 +294,5 @@ PHASE:M9 WAVE:fix-7f-relative-date-and-restore STATUS:complete TS:2026-11-29T11:
 PHASE:M9 WAVE:fix-ch10-case-requirements STATUS:complete TS:2026-11-29T11:40:15Z
 PHASE:M9 WAVE:g25-12.4-ticket-lines-15.12 STATUS:complete TS:2026-12-01T01:45:12Z
 PHASE:M9 WAVE:fix-probe-driver-renamed-port STATUS:complete TS:2026-12-02T14:36:48Z
+PHASE:M9 WAVE:m7-board-iqon3 STATUS:complete TS:2026-12-03T05:42:42Z
+PHASE:M9 WAVE:fix-serial-chirp-skip STATUS:complete TS:2026-12-03T06:43:23Z

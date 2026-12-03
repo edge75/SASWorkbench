@@ -44,9 +44,13 @@ public sealed partial class PollEngine
                     return heard;
 
                 heard.Add(new HeardMessage(_clock.Elapsed, _inbound.AsSpan(0, received).ToArray(), wakeup));
-                RecordReceive(received, wakeup, IsChirp(_inbound.AsSpan(0, received)) && wakeup
-                    ? "loop-break chirp - the machine is sending its own address"
-                    : "heard on a line nobody polled");
+                RecordReceive(received, wakeup, !IsChirp(_inbound.AsSpan(0, received))
+                    ? "heard on a line nobody polled"
+                    : wakeup
+                        ? "loop-break chirp - the machine is sending its own address"
+                        : HearsWakeupBit
+                            ? "heard on a line nobody polled"
+                            : "the machine's own address - a loop-break chirp if it carried the wakeup bit, which this link cannot see");
 
                 if (enough?.Invoke(heard) == true)
                     return heard;

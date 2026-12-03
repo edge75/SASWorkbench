@@ -42,14 +42,20 @@ public sealed class SerialTransport : ISasTransport
         CarriesWakeupBit: true,
         TransportFidelity.Unverified,
         "Measured only on a Quixant IQ-2's on-board UART (serial.sys, 19200 baud); USB adapters "
-        + "are unmeasured, so treat a pass over one as untested.");
+        + "are unmeasured, so treat a pass over one as untested. " + ReceiveCaveat,
+        HearsWakeupBit: false);
 
     private static readonly TransportCapabilities LinuxCaps = new(
         TransportKind.Serial,
         CarriesWakeupBit: true,
         TransportFidelity.Unverified,
         "Linux stick parity, checked on each port when it opens and refused if the driver drops it; "
-        + "not yet measured on a board, and USB adapters are unmeasured.");
+        + "not yet measured on a board, and USB adapters are unmeasured. " + ReceiveCaveat,
+        HearsWakeupBit: false);
+
+    // Received bytes are read as data, so a chirp is heard as its address byte alone.
+    private const string ReceiveCaveat =
+        "The wakeup bit is sent but not seen on received bytes, so cases that listen for a loop-break chirp are skipped.";
 
     private static readonly TransportCapabilities RefusedCaps = new(
         TransportKind.Serial,

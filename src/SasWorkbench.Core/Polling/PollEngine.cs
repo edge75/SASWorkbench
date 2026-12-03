@@ -99,6 +99,9 @@ public sealed partial class PollEngine : IDisposable
     private TimeSpan _lastHeard = TimeSpan.MinValue;
     private LinkState _state = LinkState.Down;
 
+    /// <summary>False when the link cannot tell whether a received byte carried the wakeup bit.</summary>
+    public bool HearsWakeupBit { get; }
+
     public PollEngine(ISasTransport transport, PollEngineOptions options)
     {
         ArgumentNullException.ThrowIfNull(transport);
@@ -111,6 +114,7 @@ public sealed partial class PollEngine : IDisposable
                 + $"as addresses.{FormatCaveat(transport.Capabilities.Caveat)}");
 
         _link = new SasLink(transport);
+        HearsWakeupBit = transport.Capabilities.HearsWakeupBit;
         _options = options;
         _polling = options.Round[0];
         WireLog = new WireLog(options.WireLogCapacity);
