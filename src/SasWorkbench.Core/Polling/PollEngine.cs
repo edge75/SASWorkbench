@@ -28,6 +28,9 @@ public sealed partial class PollEngine : IDisposable
     /// <summary>Stands in for a command where a general poll is being answered. No command is negative.</summary>
     private const int GeneralPoll = -1;
 
+    /// <summary>The shortest message that carries a check sequence: address, command and the two check bytes.</summary>
+    private const int ShortestCheckedMessage = 4;
+
     /// <summary>What a caller allows beyond one poll and its answer before saying the engine never reached it, sized for a saturated CI runner.</summary>
     private static readonly TimeSpan SchedulerMargin = TimeSpan.FromSeconds(5);
 
@@ -1274,6 +1277,16 @@ public sealed partial class PollEngine : IDisposable
             if (wakeup || CouldAnswer(command, _inbound.AsSpan(0, received)))
                 return received;
 
+            int answerAt = AnswerAfterLateMessage(command, received);
+            if (answerAt > 0)
+            {
+                Discard(answerAt, command);
+                discardedMessages++;
+                received -= answerAt;
+                Array.Copy(_inbound, answerAt, _inbound, 0, received);
+                return received;
+            }
+
             Discard(received, command);
             discardedMessages++;
             if (_clock.Elapsed >= deadline)
@@ -1323,6 +1336,32 @@ public sealed partial class PollEngine : IDisposable
 
         return frame[1] == (byte)command
                || (frame.Length == 2 && frame[1] == HostMessage.BusyResponseByte);
+    }
+
+    /// <summary>
+    /// Where this poll's answer starts in a read that also carries a late answer to an earlier
+    /// poll, or zero when there is no such split.
+    /// </summary>
+    /// <remarks>
+    /// A machine that answers late can send the overdue answer and then, with no silence between,
+    /// its answer to the poll that followed — so a door-closed exception arrives glued to a late
+    /// meter reply and used to be discarded with it. The split is taken only where the head is a
+    /// whole message from the polled machine with a valid check sequence, so the boundary is known
+    /// rather than guessed; a head that is the tail of an answer is still discarded whole.
+    /// </remarks>
+    private int AnswerAfterLateMessage(int command, int received)
+    {
+        ReadOnlySpan<byte> read = _inbound.AsSpan(0, received);
+        if (read[0] != _polling.Value)
+            return 0;
+
+        for (int split = ShortestCheckedMessage; split < received; split++)
+        {
+            if (SasCrc.Verify(read[..split]) && CouldAnswer(command, read[split..]))
+                return split;
+        }
+
+        return 0;
     }
 
     /// <summary>Counts and records a message that cannot be the answer to the poll it arrived under.</summary>
