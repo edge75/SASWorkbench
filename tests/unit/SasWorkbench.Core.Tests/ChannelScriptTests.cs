@@ -270,6 +270,43 @@ public class ChannelScriptTests
         Assert.Equal("the environment was asked for a link", outcome.SkipReason);
     }
 
+    /// <summary>
+    /// A case that outlasts the engine's ring still reports every message from its first one.
+    /// A sixteen-minute door test on a board once came back with only its last nine minutes,
+    /// with nothing in the report to say the first seven were missing; a reader looking for an
+    /// early door close found none and could not tell whether it had happened.
+    /// </summary>
+    [Fact]
+    public void A_case_longer_than_the_ring_keeps_every_message_from_the_first()
+    {
+        using var bus = new LoopbackBus();
+        using var hosts = new ChannelHosts();
+        using var engine = new PollEngine(bus.Host, new PollEngineOptions
+        {
+            Address = SasAddress.Of(1),
+            PollInterval = TimeSpan.FromMilliseconds(20),
+            ResponseTimeout = TimeSpan.FromMilliseconds(20),
+            LinkDownAfter = TimeSpan.FromSeconds(30),
+            WireLogCapacity = 8,
+        });
+        hosts.Add(SasChannel.One, engine, new ClockBase(TimeSpan.Zero));
+
+        engine.Start();
+        Assert.True(SpinWait.SpinUntil(() => engine.WireLog.Dropped > 8, TimeSpan.FromSeconds(10)));
+        hosts.StopAll();
+
+        IReadOnlyList<Diagnostics.WireRecord> wire = hosts.Wire();
+        IReadOnlyList<Diagnostics.WireRecord> ring = engine.WireLog.Snapshot();
+
+        // Everything the engine ever recorded is in the case's record: what the ring still holds
+        // plus what it overwrote.
+        Assert.Equal(engine.WireLog.Recorded, wire.Count);
+        Assert.True(wire.Count > ring.Count);
+        Assert.True(wire[0].Elapsed < ring[0].Elapsed);
+        Assert.Equal(ring.Select(r => r.ToHex()), wire.TakeLast(ring.Count).Select(r => r.ToHex()));
+        Assert.Equal(Enumerable.Range(0, wire.Count).Select(i => (long)i), wire.Select(r => r.Sequence));
+    }
+
     private static PollEngine Engine(ISasTransport transport, SasChannel channel) =>
         new(transport, new PollEngineOptions
         {

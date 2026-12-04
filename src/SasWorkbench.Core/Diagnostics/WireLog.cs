@@ -18,6 +18,7 @@ public sealed class WireLog
     private long _sequence;
     private int _next;
     private int _filled;
+    private long _dropped;
 
     public WireLog(int capacity = 4096, int maxSymbolsPerMessage = 260)
     {
@@ -41,7 +42,34 @@ public sealed class WireLog
     }
 
     /// <summary>How many messages were overwritten before anyone read them.</summary>
-    public long Dropped { get; private set; }
+    public long Dropped
+    {
+        get
+        {
+            lock (_gate)
+                return _dropped;
+        }
+    }
+
+    /// <summary>
+    /// A sentence saying that a snapshot starts after the first message, or null when it holds every one.
+    /// </summary>
+    public string? Gap()
+    {
+        long dropped = Dropped;
+        return dropped == 0
+            ? null
+            : $"The wire record keeps only the last {Capacity} messages; the first {dropped} were not kept.";
+    }
+
+    /// <summary>
+    /// A report caveat with each log's <see cref="Gap"/> added, so a record that starts late says so.
+    /// </summary>
+    public static string Caveat(string caveat, params IEnumerable<WireLog> logs)
+    {
+        string[] gaps = [.. logs.Select(log => log.Gap()).OfType<string>()];
+        return gaps.Length == 0 ? caveat : caveat + " " + string.Join(" ", gaps);
+    }
 
     /// <summary>Records one message. Called from the poll thread; allocates nothing.</summary>
     public void Record(
@@ -56,7 +84,7 @@ public sealed class WireLog
         {
             Slot slot = _slots[_next];
             if (_filled == _slots.Length)
-                Dropped++;
+                _dropped++;
 
             slot.Sequence = _sequence++;
             slot.Direction = direction;

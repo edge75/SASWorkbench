@@ -360,11 +360,13 @@ internal static class ReplayCommand
         ReplayResult result, PollEngine engine, ISasTransport transport,
         string path, string source)
     {
+        WireGapWarning.Print(engine.WireLog);
         var provenance = new RunProvenance(
             transport.Description, transport.Capabilities.Fidelity, StimulusBackend.None,
-            $"Replay of {source} at {path}. The expectation is another tool's recording of another "
-            + "machine, so a difference is classified rather than failed: only a difference "
-            + "nothing here explains is a finding.")
+            WireLog.Caveat(
+                $"Replay of {source} at {path}. The expectation is another tool's recording of another "
+                + "machine, so a difference is classified rather than failed: only a difference "
+                + "nothing here explains is a finding.", engine.WireLog))
         {
             // A single-host command polls one machine on one channel, so the arrangement the
             // record needs is that one: every category reaches the only host there is. Marked as

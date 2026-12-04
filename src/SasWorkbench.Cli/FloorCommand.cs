@@ -166,6 +166,7 @@ internal static class FloorCommand
             engine.Stop();
 
             IReadOnlyList<WireRecord> wire = engine.WireLog.Snapshot();
+            WireGapWarning.Print(engine.WireLog, "the round is measured only on what was kept");
             RoundMeasurement measured = RoundMeasurement.Of(wire, round);
             Report(measured, engine, floor, wire);
 
@@ -355,6 +356,8 @@ internal static class FloorCommand
             var measurements = new List<(PollEngine Engine, RoundMeasurement Measured)>();
             foreach (PollEngine engine in engines)
             {
+                WireGapWarning.Print(
+                    engine.WireLog, $"channel {(int)engine.Channel} is measured only on what was kept");
                 measurements.Add((engine,
                     RoundMeasurement.Of(engine.WireLog.Snapshot(), floor.RoundOf(engine.Channel))));
             }
@@ -445,11 +448,13 @@ internal static class FloorCommand
                     + $"{floor.Channels.Count} line(s)",
                     TransportFidelity.Proven,
                     StimulusBackend.None,
-                    "One host per line, each walking its own round, "
-                    + (syncPolls
-                        ? "with a synchronisation poll ahead of each general poll."
-                        : "with no synchronisation polls at all.")
-                    + " It asserts nothing beyond which machines answered.")
+                    WireLog.Caveat(
+                        "One host per line, each walking its own round, "
+                        + (syncPolls
+                            ? "with a synchronisation poll ahead of each general poll."
+                            : "with no synchronisation polls at all.")
+                        + " It asserts nothing beyond which machines answered.",
+                        engines.Select(engine => engine.WireLog)))
                 {
                     Channels = floor.Machines[0].Channels.Describe(),
                     ChannelsRead = true,
@@ -509,12 +514,13 @@ internal static class FloorCommand
             [
                 new RunProvenance(
                     link.Description, link.Capabilities.Fidelity, StimulusBackend.None,
-                    $"A round of {SasAddressRound.Describe(round)}, "
-                    + (syncPolls
-                        ? "with a synchronisation poll ahead of each general poll."
-                        : "with no synchronisation polls at all.")
-                    + " It asserts nothing beyond which machines answered: it polls a round and "
-                    + "records what came back.")
+                    WireLog.Caveat(
+                        $"A round of {SasAddressRound.Describe(round)}, "
+                        + (syncPolls
+                            ? "with a synchronisation poll ahead of each general poll."
+                            : "with no synchronisation polls at all.")
+                        + " It asserts nothing beyond which machines answered: it polls a round and "
+                        + "records what came back.", engine.WireLog))
                 {
                     Channels = SasChannelPlan.Only(engine.Channel, round[0]).Describe(),
                     WakeupBitHeard = link.Capabilities.HearsWakeupBit,

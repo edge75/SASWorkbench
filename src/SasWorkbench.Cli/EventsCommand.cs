@@ -476,13 +476,15 @@ internal static class EventsCommand
         ISasTransport transport)
     {
         IReadOnlyList<WireRecord> wire = engine.WireLog.Snapshot();
+        WireGapWarning.Print(engine.WireLog);
         var provenance = new RunProvenance(
             transport.Description, transport.Capabilities.Fidelity, StimulusBackend.Qpm,
-            "A real-time event measurement asserts nothing. It turns reporting on, causes what it "
-            + "can cause, and records the payloads, so an exception's layout can be checked "
-            + "against bytes rather than only against source. It sends three commands the "
-            + "catalogue sweep withholds, turns $0E and $AA off again, and leaves the note "
-            + "acceptor enabled.")
+            WireLog.Caveat(
+                "A real-time event measurement asserts nothing. It turns reporting on, causes what it "
+                + "can cause, and records the payloads, so an exception's layout can be checked "
+                + "against bytes rather than only against source. It sends three commands the "
+                + "catalogue sweep withholds, turns $0E and $AA off again, and leaves the note "
+                + "acceptor enabled.", engine.WireLog))
         {
             // A single-host command polls one machine on one channel, so the arrangement the
             // record needs is that one: every category reaches the only host there is. Marked as
