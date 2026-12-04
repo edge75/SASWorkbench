@@ -130,6 +130,37 @@ public class PollEngineTests
                      + "39323130" + "863F", result.ToHex());
     }
 
+    /// <summary>
+    /// The reply time a poll reports is a duration, and it can be no longer than the call that
+    /// waited for it. It was once computed from raw stopwatch ticks read as 100 ns units: right on
+    /// Windows, whose stopwatch ticks at 10 MHz, and a hundred times too long on Linux, which ticks
+    /// at 1 GHz — a board answering in 44 ms was reported at 4.6 s. The upper bound is the wall
+    /// time around the call, so the check holds on any clock and needs no tolerance.
+    /// </summary>
+    [Fact]
+    public void A_reply_time_is_no_longer_than_the_wait_for_it()
+    {
+        using var bus = new LoopbackBus();
+        using var machine = new ScriptedMachine(bus.Egm, Address);
+        machine.Replies[0x1F] = [0x11, 0x22];
+        machine.SlowToAnswer[0x1F] = TimeSpan.FromMilliseconds(200);
+        machine.Start();
+
+        using var engine = new PollEngine(bus.Host, FastOptions());
+        engine.Start();
+
+        var wall = Stopwatch.StartNew();
+        LongPollResult result = engine.Execute(0x1F);
+        wall.Stop();
+
+        Assert.Equal(LongPollOutcome.Answered, result.Outcome);
+        Assert.True(result.Latency >= TimeSpan.FromMilliseconds(150),
+            $"reply time {result.Latency.TotalMilliseconds:F1} ms for a machine that waits 200 ms");
+        Assert.True(result.Latency <= wall.Elapsed,
+            $"reply time {result.Latency.TotalMilliseconds:F1} ms is longer than the "
+            + $"{wall.Elapsed.TotalMilliseconds:F1} ms the call took");
+    }
+
     [Fact]
     public void An_acknowledgement_is_not_mistaken_for_a_payload()
     {

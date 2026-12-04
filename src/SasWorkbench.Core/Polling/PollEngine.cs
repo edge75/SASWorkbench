@@ -675,14 +675,14 @@ public sealed partial class PollEngine : IDisposable
     private GeneralPollResult SendGeneralPollAndRead(string? purpose)
     {
         int pollLength = HostMessage.WriteGeneralPoll(_outbound, _polling);
-        long sentAt = _clock.ElapsedTicks;
+        TimeSpan sentAt = _clock.Elapsed;
         Resynchronise();
         _attributed = _polling;
         SendAndRecord(pollLength, WirePurpose.Label("general poll", purpose)!);
         Interlocked.Increment(ref _generalPolls);
 
         int received = ReceiveAnswer(GeneralPoll, out bool wakeup, out _);
-        var latency = TimeSpan.FromTicks(_clock.ElapsedTicks - sentAt);
+        TimeSpan latency = _clock.Elapsed - sentAt;
 
         if (received == 0)
         {
@@ -908,14 +908,14 @@ public sealed partial class PollEngine : IDisposable
 
         _attributed = null;
         int length = HostMessage.WriteSyncPoll(_outbound);
-        long sentAt = _clock.ElapsedTicks;
+        TimeSpan sentAt = _clock.Elapsed;
         Resynchronise();
         SendAndRecord(length, WirePurpose.Label("sync poll - address zero", purpose)!);
         Interlocked.Increment(ref _syncPolls);
 
         int received = _link.Receive(
             _inbound, _options.ResponseTimeout, _options.QuietGap, out bool wakeup);
-        var latency = TimeSpan.FromTicks(_clock.ElapsedTicks - sentAt);
+        TimeSpan latency = _clock.Elapsed - sentAt;
 
         if (received == 0)
         {
@@ -1066,14 +1066,14 @@ public sealed partial class PollEngine : IDisposable
         if (badCheckSequence && checkSequence)
             _outbound[length - 1] = SasSymbol.Data8((byte)~_outbound[length - 1].Data);
 
-        long sentAt = _clock.ElapsedTicks;
+        TimeSpan sentAt = _clock.Elapsed;
         Resynchronise();
         _attributed = _polling;
         SendAndRecord(length, WirePurpose.Label($"long poll ${command:X2}", purpose)!);
         Interlocked.Increment(ref _longPolls);
 
         int received = ReceiveAnswer(command, out bool wakeup, out int discardedMessages);
-        var latency = TimeSpan.FromTicks(_clock.ElapsedTicks - sentAt);
+        TimeSpan latency = _clock.Elapsed - sentAt;
 
         LongPollResult result = Interpret(command, received, wakeup, latency, discardedMessages);
         if (received > 0)
