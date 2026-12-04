@@ -72,6 +72,8 @@ public sealed class ExtendedLogWriter : IReportWriter
         Pair(builder, "duration", $"{report.Duration.TotalSeconds:F1}s");
         Pair(builder, "verdict",
             $"{report.Verdict.ToString().ToUpperInvariant()} — {report.Summary()}");
+        if (report.InterruptedAt is { } stopped)
+            Pair(builder, "interrupted", $"{stopped:u}, before the run finished. {ReportText.Interrupted}");
 
         foreach (RunProvenance provenance in report.Provenance)
             Pair(builder, "carried over", provenance.ToString());

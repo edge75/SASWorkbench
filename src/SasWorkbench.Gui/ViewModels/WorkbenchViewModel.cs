@@ -609,12 +609,14 @@ public sealed partial class WorkbenchViewModel : ObservableObject, IDisposable
             Suite.Apply(report);
             RunSummary = $"{report.Verdict.ToString().ToUpperInvariant()} — {report.Summary()}";
             LastReport = report;
-            Status = ClockStatus(string.Join("; ", report.Provenance.Select(p => p.ToString())));
+            string carried = string.Join("; ", report.Provenance.Select(p => p.ToString()));
+            Status = ClockStatus(report.InterruptedAt is null
+                ? carried
+                : $"run stopped; the tests it did not reach are listed as skipped; {carried}");
         }
         catch (OperationCanceledException)
         {
-            // A cancelled run has no verdict, and saying so beats leaving the last one on screen
-            // as though it still described the code.
+            // Cancelled before any test started, so there is no partial report to show either.
             RunSummary = null;
             Status = ClockStatus("run cancelled; the tests that had already finished are in the stream");
         }

@@ -25,9 +25,11 @@ namespace SasWorkbench.Core.Scripting;
 /// two different times.
 /// </para>
 /// </remarks>
-public sealed class ChannelHosts : IDisposable
+public sealed class ChannelHosts(Action<WireRecord>? onRecord = null) : IDisposable
 {
     private readonly Dictionary<SasChannel, Host> _hosts = [];
+    private readonly Lock _liveGate = new();
+    private long _live;
 
     /// <summary>The channel the steps that follow are on.</summary>
     public SasChannel Current { get; private set; } = SasChannel.One;
@@ -103,7 +105,7 @@ public sealed class ChannelHosts : IDisposable
     {
         ArgumentNullException.ThrowIfNull(engine);
 
-        _hosts[channel] = new Host(engine, clock);
+        _hosts[channel] = new Host(engine, clock, onRecord is null ? null : Live);
         Current = channel;
 
         // A host on one machine has nothing to choose between, so the steps that follow talk to it
@@ -164,6 +166,13 @@ public sealed class ChannelHosts : IDisposable
             .Select((record, index) => record with { Sequence = index }),
     ];
 
+    /// <summary>Hands a message on as it happens, numbered across every host in the order it is handed on.</summary>
+    private void Live(WireRecord record)
+    {
+        lock (_liveGate)
+            onRecord!(record with { Sequence = _live++ });
+    }
+
     /// <summary>Stops every host, leaving their records readable.</summary>
     public void StopAll()
     {
@@ -185,10 +194,13 @@ public sealed class ChannelHosts : IDisposable
         private readonly Lock _gate = new();
         private readonly List<WireRecord> _records = [];
 
-        public Host(PollEngine engine, ClockBase clock)
+        private readonly Action<WireRecord>? _live;
+
+        public Host(PollEngine engine, ClockBase clock, Action<WireRecord>? live = null)
         {
             Engine = engine;
             Clock = clock;
+            _live = live;
             engine.Wire += Keep;
         }
 
@@ -211,13 +223,15 @@ public sealed class ChannelHosts : IDisposable
             TimeSpan elapsed,
             string? note)
         {
-            lock (_gate)
+            var record = new WireRecord(0, direction, channel, elapsed, symbols.ToArray(), note)
             {
-                _records.Add(new WireRecord(_records.Count, direction, channel, elapsed, symbols.ToArray(), note)
-                {
-                    Address = address,
-                });
-            }
+                Address = address,
+            };
+
+            lock (_gate)
+                _records.Add(record with { Sequence = _records.Count });
+
+            _live?.Invoke(record with { Elapsed = Clock.Reconcile(elapsed) });
         }
     }
 }

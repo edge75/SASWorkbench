@@ -20,6 +20,12 @@ public sealed class MarkdownReportWriter : IReportWriter
         builder.AppendLine($"Started {report.StartedAt:u}.");
         builder.AppendLine();
 
+        if (report.InterruptedAt is { } stopped)
+        {
+            builder.AppendLine($"**Stopped at {stopped:u}, before the run finished.** {ReportText.Interrupted}");
+            builder.AppendLine();
+        }
+
         // Stated before the results, not after them: a reader needs to know what the run was
         // carried over before they read a column of green.
         if (report.Provenance.Count > 0)

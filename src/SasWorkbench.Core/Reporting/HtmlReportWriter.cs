@@ -59,6 +59,12 @@ public sealed class HtmlReportWriter : IReportWriter
         builder.AppendLine("<h1>SAS conformance run</h1>");
         builder.AppendLine($"<p class=\"summary\">{Text(report.Summary())}</p>");
         builder.AppendLine($"<p class=\"when\">Started {Text(report.StartedAt.ToString("u"))}</p>");
+        if (report.InterruptedAt is { } stopped)
+        {
+            builder.AppendLine($"<p class=\"interrupted\"><strong>Stopped at {Text(stopped.ToString("u"))}, "
+                               + $"before the run finished.</strong> {Text(ReportText.Interrupted)}</p>");
+        }
+
         builder.AppendLine("</header>");
     }
 

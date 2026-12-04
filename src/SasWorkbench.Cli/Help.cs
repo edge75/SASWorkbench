@@ -75,6 +75,10 @@ internal static class Help
                                       runs/<timestamp>)
               --tag <name>            run only tests carrying this label
               --skip-tag <name>       skip tests carrying this label
+              --stop-file <file>      stop after the current step, and write the reports, when
+                                      this file appears; Ctrl+C and SIGTERM do the same. The
+                                      file is left in place, and a run refuses to start while
+                                      it exists
               --list                  list the tests that would run, and stop
               --quiet                 print only the summary
 
@@ -83,6 +87,7 @@ internal static class Help
               1  at least one test failed
               2  the tool could not do what was asked
               3  nothing was actually tested — every test was skipped
+            130  the run was stopped before it finished, and found nothing wrong until then
 
               A run in which everything was skipped is deliberately not a success. A suite that
               could not test anything must not look like one that tested everything.
