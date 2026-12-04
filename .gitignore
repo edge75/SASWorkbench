@@ -27,3 +27,10 @@ SAS test script/
 
 # generated handoff document, rebuilt from docs/running-and-verifying.md
 docs/running-and-verifying.pdf
+
+# local working notes, kept on the machine and never versioned
+PROGRESS.md
+.planning/
+
+# test run output
+TestResults/
