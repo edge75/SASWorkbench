@@ -195,10 +195,13 @@ internal static class SweepCommand
         IReadOnlyList<SweepFinding> findings, PollEngine engine, ISasTransport transport)
     {
         IReadOnlyList<WireRecord> wire = engine.WireLog.Snapshot();
+        WireGapWarning.Print(engine.WireLog);
         var provenance = new RunProvenance(
             transport.Description, transport.Capabilities.Fidelity, StimulusBackend.None,
-            "A sweep asserts nothing. It asks a machine every command it may ask and records the "
-            + "answers, so a layout can be checked against bytes rather than only against source.")
+            WireLog.Caveat(
+                "A sweep asserts nothing. It asks a machine every command it may ask and records the "
+                + "answers, so a layout can be checked against bytes rather than only against source.",
+                engine.WireLog))
         {
             // A single-host command polls one machine on one channel, so the arrangement the
             // record needs is that one: every category reaches the only host there is. Marked as

@@ -145,14 +145,20 @@ public sealed class ChannelHosts : IDisposable
     /// Every message every host exchanged, on the session's clock, in order.
     /// </summary>
     /// <remarks>
-    /// The sequence numbers are each engine's own, so they are renumbered over the merged list:
-    /// a reader uses them to tell whether anything was dropped, and two independent sequences
-    /// interleaved would look like a great deal was.
+    /// <para>
+    /// Every message however long the case ran, because each host keeps its own copy rather than
+    /// the engine's ring, which holds only the most recent few thousand.
+    /// </para>
+    /// <para>
+    /// The sequence numbers are renumbered over the merged list: a reader uses them to tell
+    /// whether anything was dropped, and two independent sequences interleaved would look like a
+    /// great deal was.
+    /// </para>
     /// </remarks>
     public IReadOnlyList<WireRecord> Wire() =>
     [
         .. _hosts.Values
-            .SelectMany(host => host.Engine.WireLog.Snapshot()
+            .SelectMany(host => host.Records()
                 .Select(record => record with { Elapsed = host.Clock.Reconcile(record.Elapsed) }))
             .OrderBy(record => record.Elapsed)
             .Select((record, index) => record with { Sequence = index }),
@@ -173,7 +179,47 @@ public sealed class ChannelHosts : IDisposable
         _hosts.Clear();
     }
 
-    private sealed record Host(PollEngine Engine, ClockBase Clock);
+    /// <summary>One channel's engine, its clock, and every message it has exchanged.</summary>
+    private sealed class Host
+    {
+        private readonly Lock _gate = new();
+        private readonly List<WireRecord> _records = [];
+
+        public Host(PollEngine engine, ClockBase clock)
+        {
+            Engine = engine;
+            Clock = clock;
+            engine.Wire += Keep;
+        }
+
+        public PollEngine Engine { get; }
+
+        public ClockBase Clock { get; }
+
+        /// <summary>A copy of every message so far, oldest first.</summary>
+        public IReadOnlyList<WireRecord> Records()
+        {
+            lock (_gate)
+                return [.. _records];
+        }
+
+        private void Keep(
+            WireDirection direction,
+            SasChannel channel,
+            SasAddress? address,
+            ReadOnlySpan<SasSymbol> symbols,
+            TimeSpan elapsed,
+            string? note)
+        {
+            lock (_gate)
+            {
+                _records.Add(new WireRecord(_records.Count, direction, channel, elapsed, symbols.ToArray(), note)
+                {
+                    Address = address,
+                });
+            }
+        }
+    }
 }
 
 /// <summary>
