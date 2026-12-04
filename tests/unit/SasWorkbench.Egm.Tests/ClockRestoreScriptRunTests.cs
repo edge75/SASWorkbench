@@ -1,3 +1,4 @@
+using SasWorkbench.Core.Diagnostics;
 using SasWorkbench.Core.Scripting;
 
 namespace SasWorkbench.Egm.Tests;
@@ -121,12 +122,78 @@ public class ClockRestoreScriptRunTests
                 await Task.Delay(5, TestContext.Current.CancellationToken);
             cancel.Cancel();
         }, TestContext.Current.CancellationToken);
-        Assert.Throws<OperationCanceledException>(() => runner.RunAll([document], cancel.Token));
+        RunReport report = runner.RunAll([document], cancel.Token);
 
         await cancelling;
         TestOutcome moved = Assert.Single(finished);
         Assert.Contains(moved.Steps, s => s.Reason == "the run was cancelled");
         Assert.Equal(Verdict.Pass, Restore(moved).Verdict);
         Assert.Null(runner.ClockWarning());
+
+        // The stopped run still reports both cases: the one it cut short, and the one it never reached.
+        Assert.NotNull(report.InterruptedAt);
+        Assert.Equal(Verdict.Skip, report.Verdict);
+        Assert.Equal(RunReport.InterruptedExitCode, report.ExitCode);
+        Assert.Equal(["moves the clock", "never runs"], report.Tests.Select(t => t.Name));
+        Assert.Equal(Verdict.Skip, report.Tests[0].Verdict);
+        Assert.Equal("the run was stopped before this test", report.Tests[1].SkipReason);
+    }
+
+    /// <summary>
+    /// What the runner streams as it goes is the same run its final report describes, so a killed
+    /// run's record is a prefix of the one it would have written.
+    /// </summary>
+    [Fact]
+    public void A_recorder_receives_every_test_step_and_message_as_they_happen()
+    {
+        var recorder = new Recorder();
+        var runner = new ScriptRunner(new ScriptRunnerOptions
+        {
+            Stimulus = StimulusBackend.Software,
+            Environment = SoftwareMachineEnvironment.For(),
+            PollInterval = TimeSpan.FromMilliseconds(20),
+            ResponseTimeout = TimeSpan.FromMilliseconds(300),
+            QuietGap = TimeSpan.FromMilliseconds(15),
+            Recorder = recorder,
+        });
+
+        RunReport report = runner.RunAll([ScriptParser.Parse("""
+            test "link" {
+              host connect loopback address 01
+              host poll every 20ms
+              host expect link up within 2s
+              host send lp 1F
+            }
+            """, "link.sas")], TestContext.Current.CancellationToken);
+
+        TestOutcome link = Assert.Single(report.Tests);
+        Assert.Equal(["link"], recorder.Started);
+        Assert.Equal([link.Verdict], recorder.Finished);
+        Assert.Equal(link.Steps, recorder.Steps);
+        Assert.Equal(link.Wire.Select(r => r.ToHex()), recorder.Messages.Select(r => r.ToHex()));
+        Assert.Equal(link.Wire.Select(r => r.Elapsed), recorder.Messages.Select(r => r.Elapsed));
+    }
+
+    private sealed class Recorder : IRunRecorder
+    {
+        public List<string> Started { get; } = [];
+
+        public List<StepResult> Steps { get; } = [];
+
+        public List<WireRecord> Messages { get; } = [];
+
+        public List<Verdict> Finished { get; } = [];
+
+        public void TestStarted(ScriptTest test, DateTimeOffset startedAt) => Started.Add(test.Name);
+
+        public void TestFinished(TestOutcome outcome) => Finished.Add(outcome.Verdict);
+
+        public void Step(string test, StepResult step) => Steps.Add(step);
+
+        public void Wire(string test, WireRecord record)
+        {
+            lock (Messages)
+                Messages.Add(record);
+        }
     }
 }

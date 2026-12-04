@@ -37,6 +37,8 @@ public sealed class JUnitReportWriter : IReportWriter
         writer.WriteAttributeString("skipped", report.Skipped.ToString());
         writer.WriteAttributeString("time", Seconds(report.Duration));
         writer.WriteAttributeString("timestamp", report.StartedAt.ToString("o"));
+        if (report.InterruptedAt is { } stopped)
+            writer.WriteAttributeString("interrupted", stopped.ToString("o"));
 
         foreach (IGrouping<string, TestOutcome> suite in report.Tests.GroupBy(t => t.Location.File))
         {

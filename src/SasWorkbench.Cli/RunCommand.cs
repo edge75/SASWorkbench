@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using SasWorkbench.Core.Reporting;
 using SasWorkbench.Core.Scripting;
 using SasWorkbench.Core.Transport;
@@ -37,6 +38,13 @@ internal static class RunCommand
         if (outDirectory is not null && formats.Length == 0)
         {
             Console.Error.WriteLine("error: --out says where reports go, but no --report says which to write.");
+            return 2;
+        }
+
+        string? stopFile = line.Value("stop-file");
+        if (stopFile is not null && File.Exists(stopFile))
+        {
+            Console.Error.WriteLine($"error: the stop file {stopFile} already exists, so the run would stop at once. Delete it first.");
             return 2;
         }
 
@@ -88,14 +96,35 @@ internal static class RunCommand
         // The software machine gets a wallet of its own, deleted when the run ends; real machines keep the shared one.
         using RunWallet wallet = RunWallet.For(options.Stimulus);
 
+        string directory = outDirectory ?? Path.Combine("runs", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+
+        // The JSON lines are written as the run goes, so a run that is killed still leaves its record.
+        using JsonLinesStream? stream = formats.Contains(ReportFormat.JsonLines)
+            ? new JsonLinesStream(Path.Combine(directory, "run.jsonl"), DateTimeOffset.UtcNow)
+            : null;
+
         var runner = new ScriptRunner(options with
         {
             OnTestFinished = quiet ? null : Print,
             WalletDirectory = wallet.Directory,
+            Recorder = stream,
         });
 
         // The first Ctrl+C ends the case after its current step and puts the machine's clock back; a second one ends at once.
         using var cancel = new CancellationTokenSource();
+        int stopping = 0;
+
+        // True for the first request only, so a timer and a signal arriving together say it once.
+        bool Stop(string why)
+        {
+            if (Interlocked.Exchange(ref stopping, 1) == 1)
+                return false;
+
+            cancel.Cancel();
+            Console.Error.WriteLine($"  {why}: stopping after the current step and writing what ran; a clock a case moved is put back first.");
+            return true;
+        }
+
         ConsoleCancelEventHandler onCancel = (_, eventArgs) =>
         {
             if (cancel.IsCancellationRequested)
@@ -106,22 +135,32 @@ internal static class RunCommand
             }
 
             eventArgs.Cancel = true;
-            cancel.Cancel();
-            Console.Error.WriteLine("  stopping after the current step; a clock a case moved is put back first. Ctrl+C again to stop now.");
+            Stop("Ctrl+C (again to stop now, with no report)");
         };
         Console.CancelKeyPress += onCancel;
+
+        // A service manager or a remote shell stops a Linux process with SIGTERM, which deserves the same orderly end.
+        using PosixSignalRegistration? terminate = OperatingSystem.IsWindows()
+            ? null
+            : PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+            {
+                // A second SIGTERM is let through, so a step that will not stop can still be ended.
+                context.Cancel = Stop("SIGTERM (again to stop now, with no report)");
+            });
+
+        // A remote shell on Windows cannot send Ctrl+C, so a file appearing is the way to ask from outside.
+        using Timer? watch = stopFile is null
+            ? null
+            : new Timer(_ =>
+            {
+                if (File.Exists(stopFile))
+                    Stop($"{stopFile} appeared");
+            }, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
 
         RunReport report;
         try
         {
             report = runner.RunAll(documents, cancel.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            Console.WriteLine();
-            Console.WriteLine("  CANCELLED  the cases that finished are listed above; no report was written");
-            WarnAboutClock(runner);
-            return 130;
         }
         finally
         {
@@ -134,11 +173,26 @@ internal static class RunCommand
 
         Console.WriteLine($"  {report.Verdict.ToString().ToUpperInvariant()}  {report.Summary()}");
 
+        int exitCode = report.ExitCode;
         if (formats.Length > 0)
         {
-            string directory = outDirectory
-                               ?? Path.Combine("runs", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-            IReadOnlyList<string> written = Reports.Write(report, directory, formats);
+            // A record that could not be written is said, and is an error, rather than a report that quietly stops.
+            if (stream?.Fault is { } fault)
+            {
+                Console.Error.WriteLine($"  !! {fault}");
+                exitCode = 2;
+            }
+
+            if (stream?.Complete(report) is { } unwritten)
+            {
+                Console.Error.WriteLine($"  !! {unwritten}");
+                exitCode = 2;
+            }
+
+            IReadOnlyList<string> written = Reports.Write(
+                report, directory, formats.Where(format => format != ReportFormat.JsonLines));
+            if (stream is not null)
+                written = [stream.Path, .. written];
 
             Console.WriteLine();
             foreach (string path in written)
@@ -146,7 +200,7 @@ internal static class RunCommand
         }
 
         WarnAboutClock(runner);
-        return report.ExitCode;
+        return exitCode;
     }
 
     /// <summary>Says loudly, at the end of the run, that a machine's clock was left wrong (D65).</summary>

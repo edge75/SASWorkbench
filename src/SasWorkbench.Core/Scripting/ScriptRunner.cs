@@ -60,6 +60,9 @@ public sealed record ScriptRunnerOptions
     /// </summary>
     public SessionLog? Log { get; init; }
 
+    /// <summary>Receives every test start, step and message as it happens; null to keep the run in memory only.</summary>
+    public IRunRecorder? Recorder { get; init; }
+
     /// <summary>
     /// The directory the machine's printer files its tickets in, and the one this host reads.
     /// </summary>
@@ -143,14 +146,26 @@ public sealed partial class ScriptRunner
         CapabilitySet capabilities = CapabilityProbe.Baseline();
         _cancel = cancel;
 
+        DateTimeOffset? interruptedAt = null;
         foreach (ScriptDocument document in documents)
         {
             foreach (ScriptTest test in document.Tests)
             {
-                cancel.ThrowIfCancellationRequested();
+                if (cancel.IsCancellationRequested)
+                {
+                    interruptedAt ??= DateTimeOffset.UtcNow;
+                    results.Add(NotReached(test));
+                    continue;
+                }
+
+                _options.Recorder?.TestStarted(test, DateTimeOffset.UtcNow);
                 TestOutcome result = Run(test, capabilities, out RunProvenance? how);
                 results.Add(result);
+                _options.Recorder?.TestFinished(result);
                 _options.OnTestFinished?.Invoke(result);
+
+                if (CutShort(result))
+                    interruptedAt ??= DateTimeOffset.UtcNow;
 
                 if (how is not null && !provenance.Contains(how))
                     provenance.Add(how);
@@ -164,8 +179,30 @@ public sealed partial class ScriptRunner
             Duration = stopwatch.Elapsed,
             Provenance = provenance,
             Capabilities = capabilities.Names,
+            InterruptedAt = interruptedAt,
         };
     }
+
+    private const string CancelledReason = "the run was cancelled";
+
+    private const string StoppedInWaitReason = "the run was stopped during this wait";
+
+    /// <summary>Whether a stop cut this test short, as opposed to arriving after it had finished.</summary>
+    private static bool CutShort(TestOutcome test) =>
+        test.Steps.Any(s => s.Reason is CancelledReason or StoppedInWaitReason);
+
+    /// <summary>A test the run was stopped before, listed so the report says what was not tested.</summary>
+    private static TestOutcome NotReached(ScriptTest test) => new()
+    {
+        Name = test.Name,
+        Location = test.Location,
+        Verdict = Verdict.Skip,
+        SkipReason = "the run was stopped before this test",
+        Tags = test.Tags,
+        Requirements = test.Requirements,
+        Machine = test.Machine,
+        StartedAt = DateTimeOffset.UtcNow,
+    };
 
     /// <summary>Runs one test.</summary>
     public TestOutcome Run(ScriptTest test) => Run(test, CapabilityProbe.Baseline(), out _);
@@ -451,7 +488,8 @@ public sealed partial class ScriptRunner
         };
 
         var exceptions = new ReportedExceptions();
-        var hosts = new ChannelHosts();
+        var hosts = new ChannelHosts(
+            _options.Recorder is { } recorder ? record => recorder.Wire(test.Name, record) : null);
 
         //  Every host on this machine reports into the same list of exceptions and the same log.
         //  Each report carries its channel, so an assertion can ask which host heard something;
@@ -632,8 +670,10 @@ public sealed partial class ScriptRunner
                 {
                     if (_cancel.IsCancellationRequested)
                     {
-                        steps.Add(new StepResult(step.Location, step.Describe(), Verdict.Skip,
-                            At: stopwatch.Elapsed, Reason: "the run was cancelled"));
+                        var cancelled = new StepResult(step.Location, step.Describe(), Verdict.Skip,
+                            At: stopwatch.Elapsed, Reason: CancelledReason);
+                        steps.Add(cancelled);
+                        _options.Recorder?.Step(test.Name, cancelled);
                         break;
                     }
 
@@ -721,6 +761,7 @@ public sealed partial class ScriptRunner
                     };
 
                     steps.Add(result);
+                    _options.Recorder?.Step(test.Name, result);
                     Log.Step(result, hosts.Current, testBase, machine: hosts.Machine);
 
                     if (_endedByRefusal is { } refused)
@@ -739,13 +780,15 @@ public sealed partial class ScriptRunner
                 if (RestoreClock(hosts, test.Location, stopwatch.Elapsed) is { } restored)
                 {
                     steps.Add(restored);
+                    _options.Recorder?.Step(test.Name, restored);
                     Log.Step(restored, hosts.Current, testBase, machine: hosts.Machine);
                 }
             }
 
             broadcasts.Dispose();
-            IReadOnlyList<WireRecord> wire = hosts.Wire();
+            // Stopped first, so the report holds every message a recorder was handed.
             hosts.StopAll();
+            IReadOnlyList<WireRecord> wire = hosts.Wire();
 
             var outcome = new TestOutcome
             {
@@ -1183,8 +1226,8 @@ public sealed partial class ScriptRunner
 
         TimeSpan answering = TimeSpan.FromMilliseconds(now - since);
         TimeSpan left = step.Duration - answering;
-        if (left > TimeSpan.Zero)
-            Thread.Sleep(left);
+        if (left > TimeSpan.Zero && !Pause(left))
+            return Stopped(step.Location, step.Describe(), at);
 
         string actual = left > TimeSpan.Zero
             ? $"waited {left.TotalSeconds:F1}s"
@@ -1192,11 +1235,17 @@ public sealed partial class ScriptRunner
         return new StepResult(step.Location, step.Describe(), Verdict.Pass, Actual: actual, At: at);
     }
 
-    private static StepResult Wait(WaitStep step, TimeSpan at)
-    {
-        Thread.Sleep(step.Duration);
-        return new StepResult(step.Location, step.Describe(), Verdict.Pass, At: at);
-    }
+    private StepResult Wait(WaitStep step, TimeSpan at) =>
+        Pause(step.Duration)
+            ? new StepResult(step.Location, step.Describe(), Verdict.Pass, At: at)
+            : Stopped(step.Location, step.Describe(), at);
+
+    /// <summary>Sleeps for the duration unless the run is stopped first; false when it was.</summary>
+    private bool Pause(TimeSpan duration) => !_cancel.WaitHandle.WaitOne(duration);
+
+    /// <summary>A wait the run was stopped in the middle of, which proves nothing either way.</summary>
+    private static StepResult Stopped(SourceLocation location, string description, TimeSpan at) =>
+        new(location, description, Verdict.Skip, At: at, Reason: StoppedInWaitReason);
 
     /// <summary>Fills a send's remembered fields and sends it, or fails it unsent when a value is missing or does not fit.</summary>
     private StepResult SendSaved(

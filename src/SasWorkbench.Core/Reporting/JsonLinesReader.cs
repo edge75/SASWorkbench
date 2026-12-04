@@ -79,6 +79,7 @@ public static class JsonLinesReader
         var problems = new List<string>();
         var report = new RunReport();
         var tests = new List<Builder>();
+        bool unfinished = false;
         int number = 0;
 
         foreach (string line in lines)
@@ -109,6 +110,8 @@ public static class JsonLinesReader
             {
                 case "run":
                     report = ReadRun(root, problems, number);
+                    unfinished = root.TryGetProperty("unfinished", out JsonElement open)
+                                 && open.ValueKind == JsonValueKind.True;
                     break;
 
                 case "test":
@@ -118,6 +121,11 @@ public static class JsonLinesReader
                 case "step":
                     Attach(tests, root, number, problems, (builder, element) =>
                         builder.Steps.Add(ReadStep(element, problems, number)));
+                    break;
+
+                case "outcome":
+                    Attach(tests, root, number, problems, (builder, element) =>
+                        ReadOutcome(builder, element, problems, number));
                     break;
 
                 case "wire":
@@ -134,7 +142,40 @@ public static class JsonLinesReader
             }
         }
 
-        return new Result(report with { Tests = tests.Select(t => t.Build()).ToList() }, problems);
+        List<TestOutcome> built = [.. tests.Select(t => t.Build())];
+        return new Result(
+            report with
+            {
+                Tests = built,
+                InterruptedAt = report.InterruptedAt ?? (unfinished ? LastSeen(report, built) : null),
+            },
+            problems);
+    }
+
+    /// <summary>
+    /// When a record written as it went stops, which is the latest moment anything in it describes.
+    /// </summary>
+    private static DateTimeOffset LastSeen(RunReport report, IReadOnlyList<TestOutcome> tests)
+    {
+        DateTimeOffset last = report.StartedAt;
+        foreach (TestOutcome test in tests)
+        {
+            if (test.StartedAt > last)
+                last = test.StartedAt;
+            foreach (StepResult step in test.Steps)
+            {
+                if (test.StartedAt + step.At > last)
+                    last = test.StartedAt + step.At;
+            }
+
+            foreach (WireRecord record in test.Wire)
+            {
+                if (report.StartedAt + record.Elapsed > last)
+                    last = report.StartedAt + record.Elapsed;
+            }
+        }
+
+        return last;
     }
 
     /// <summary>
@@ -196,6 +237,7 @@ public static class JsonLinesReader
             Duration = Duration(element, "durationMs"),
             Provenance = provenance,
             Capabilities = capabilities,
+            InterruptedAt = When(element, "interruptedAt"),
         };
     }
 
@@ -261,6 +303,21 @@ public static class JsonLinesReader
             Round = Text(element, "round"),
             MachineBuild = Text(element, "machineBuild"),
         };
+    }
+
+    /// <summary>Applies how a streamed test ended, which a record written as it went states after its steps.</summary>
+    private static void ReadOutcome(Builder builder, JsonElement element, List<string> problems, int number)
+    {
+        if (!Enum.TryParse(Text(element, "verdict"), ignoreCase: true, out Verdict verdict))
+        {
+            problems.Add($"line {number} claims verdict '{Text(element, "verdict")}' for "
+                         + $"'{builder.Name}', which this build does not know; the test keeps the one it had");
+            return;
+        }
+
+        builder.Verdict = verdict;
+        builder.Duration = Duration(element, "durationMs");
+        builder.SkipReason = Text(element, "skipReason");
     }
 
     private static Builder ReadTest(JsonElement element, List<string> problems, int number)
@@ -467,13 +524,13 @@ public static class JsonLinesReader
 
         public required SourceLocation Location { get; init; }
 
-        public required Verdict Verdict { get; init; }
+        public required Verdict Verdict { get; set; }
 
         public DateTimeOffset StartedAt { get; init; }
 
-        public TimeSpan Duration { get; init; }
+        public TimeSpan Duration { get; set; }
 
-        public string? SkipReason { get; init; }
+        public string? SkipReason { get; set; }
 
         public IReadOnlyList<string> Tags { get; init; } = [];
 

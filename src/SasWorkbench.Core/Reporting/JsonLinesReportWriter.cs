@@ -28,100 +28,121 @@ public sealed class JsonLinesReportWriter : IReportWriter
     {
         var builder = new StringBuilder();
 
-        Write(builder, new
-        {
-            kind = "run",
-            startedAt = report.StartedAt,
-            durationMs = report.Duration.TotalMilliseconds,
-            verdict = report.Verdict.ToString(),
-            exitCode = report.ExitCode,
-            passed = report.Passed,
-            failed = report.Failed,
-            skipped = report.Skipped,
-            errored = report.Errored,
-            provenance = report.Provenance.Select(Project),
-            capabilities = report.Capabilities,
-        });
-
+        Write(builder, RunRecord(report));
         foreach (TestOutcome test in report.Tests)
         {
-            Write(builder, new
-            {
-                kind = "test",
-                name = test.Name,
-                file = test.Location.File,
-                line = test.Location.Line,
-                verdict = test.Verdict.ToString(),
-                startedAt = test.StartedAt,
-                durationMs = test.Duration.TotalMilliseconds,
-                assertions = test.Assertions,
-                skipReason = test.SkipReason,
-                tags = test.Tags,
-
-                // What the case said it needed, and what it was carried over. Both were already
-                // known when the run happened; recording them is what lets anything rendered from
-                // this file afterwards say what the case was for without reading the script again.
-                requires = test.Requirements.Select(r => new
-                {
-                    file = r.Location.File,
-                    line = r.Location.Line,
-                    key = r.Key,
-                    value = r.ExpectedValue,
-                }),
-                assumes = test.Machine is { } declared
-                    ? new
-                    {
-                        file = declared.Location.File,
-                        line = declared.Location.Line,
-                        accountingDenominationCents = declared.Cents,
-                        accountingDenominationCode = declared.Code,
-                        playerDenominationsInCents = declared.PlayerDenominationsInCents,
-                    }
-                    : null,
-                provenance = test.Provenance is { } how ? Project(how) : null,
-            });
+            Write(builder, TestRecord(test));
 
             foreach (StepResult step in test.Steps)
-            {
-                Write(builder, new
-                {
-                    kind = "step",
-                    test = test.Name,
-                    file = step.Location.File,
-                    line = step.Location.Line,
-                    description = step.Description,
-                    verdict = step.Verdict.ToString(),
-                    isAssertion = step.IsAssertion,
-                    expected = step.Expected,
-                    actual = step.Actual,
-                    reason = step.Reason,
-                    atMs = step.At.TotalMilliseconds,
-                });
-            }
+                Write(builder, StepRecord(test.Name, step));
 
             foreach (WireRecord record in test.Wire)
-            {
-                Write(builder, new
-                {
-                    kind = "wire",
-                    test = test.Name,
-                    sequence = record.Sequence,
-                    direction = record.Direction.ToString(),
-                    channel = (int)record.Channel,
-
-                    // Which machine, not only which host. A general poll's answer is a bare
-                    // exception byte with no address in it, so across a round this is the only
-                    // thing that says who spoke. Absent means not known, never machine one.
-                    address = record.Address?.Value,
-                    atMs = record.Elapsed.TotalMilliseconds,
-                    symbols = record.ToHex(),
-                    note = record.Note,
-                });
-            }
+                Write(builder, WireLine(test.Name, record));
         }
 
         return builder.ToString();
     }
+
+    /// <summary>The header line for a run.</summary>
+    internal static object RunRecord(RunReport report) => new
+    {
+        kind = "run",
+        startedAt = report.StartedAt,
+        durationMs = report.Duration.TotalMilliseconds,
+        verdict = report.Verdict.ToString(),
+        exitCode = report.ExitCode,
+        passed = report.Passed,
+        failed = report.Failed,
+        skipped = report.Skipped,
+        errored = report.Errored,
+        interruptedAt = report.InterruptedAt,
+        provenance = report.Provenance.Select(Project),
+        capabilities = report.Capabilities,
+    };
+
+    /// <summary>The line for one test, written before its steps and messages.</summary>
+    internal static object TestRecord(TestOutcome test) => new
+    {
+        kind = "test",
+        name = test.Name,
+        file = test.Location.File,
+        line = test.Location.Line,
+        verdict = test.Verdict.ToString(),
+        startedAt = test.StartedAt,
+        durationMs = test.Duration.TotalMilliseconds,
+        assertions = test.Assertions,
+        skipReason = test.SkipReason,
+        tags = test.Tags,
+
+        // What the case said it needed, and what it was carried over. Both were already
+        // known when the run happened; recording them is what lets anything rendered from
+        // this file afterwards say what the case was for without reading the script again.
+        requires = test.Requirements.Select(r => new
+        {
+            file = r.Location.File,
+            line = r.Location.Line,
+            key = r.Key,
+            value = r.ExpectedValue,
+        }),
+        assumes = test.Machine is { } declared
+            ? new
+            {
+                file = declared.Location.File,
+                line = declared.Location.Line,
+                accountingDenominationCents = declared.Cents,
+                accountingDenominationCode = declared.Code,
+                playerDenominationsInCents = declared.PlayerDenominationsInCents,
+            }
+            : null,
+        provenance = test.Provenance is { } how ? Project(how) : null,
+    };
+
+    /// <summary>The line that says how a streamed test ended, written after its steps.</summary>
+    internal static object OutcomeRecord(TestOutcome test) => new
+    {
+        kind = "outcome",
+        test = test.Name,
+        verdict = test.Verdict.ToString(),
+        durationMs = test.Duration.TotalMilliseconds,
+        skipReason = test.SkipReason,
+    };
+
+    /// <summary>The line for one step of the named test.</summary>
+    internal static object StepRecord(string test, StepResult step) => new
+    {
+        kind = "step",
+        test,
+        file = step.Location.File,
+        line = step.Location.Line,
+        description = step.Description,
+        verdict = step.Verdict.ToString(),
+        isAssertion = step.IsAssertion,
+        expected = step.Expected,
+        actual = step.Actual,
+        reason = step.Reason,
+        atMs = step.At.TotalMilliseconds,
+    };
+
+    /// <summary>The line for one message of the named test.</summary>
+    internal static object WireLine(string test, WireRecord record) => new
+    {
+        kind = "wire",
+        test,
+        sequence = record.Sequence,
+        direction = record.Direction.ToString(),
+        channel = (int)record.Channel,
+
+        // Which machine, not only which host. A general poll's answer is a bare
+        // exception byte with no address in it, so across a round this is the only
+        // thing that says who spoke. Absent means not known, never machine one.
+        address = record.Address?.Value,
+        atMs = record.Elapsed.TotalMilliseconds,
+        symbols = record.ToHex(),
+        note = record.Note,
+    };
+
+    /// <summary>One record as one line of JSON, without its line ending.</summary>
+    internal static string Line(object record) => JsonSerializer.Serialize(record, Options);
 
     /// <summary>
     /// One projection of provenance, used at both the run level and the test level.

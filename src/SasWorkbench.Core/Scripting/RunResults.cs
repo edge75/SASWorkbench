@@ -230,6 +230,12 @@ public sealed record RunReport
     /// <summary>What the environment could do.</summary>
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
+    /// <summary>When the run was stopped before its last test finished; null for a run that ended on its own.</summary>
+    public DateTimeOffset? InterruptedAt { get; init; }
+
+    /// <summary>The process exit code of a run that was stopped and found nothing wrong before it was.</summary>
+    public const int InterruptedExitCode = 130;
+
     public int Passed => Tests.Count(t => t.Verdict == Verdict.Pass);
 
     public int Failed => Tests.Count(t => t.Verdict == Verdict.Fail);
@@ -259,18 +265,20 @@ public sealed record RunReport
     /// pass: a suite that passed because every test was skipped would be the most misleading
     /// result this tool could produce.
     /// </summary>
+    /// <remarks>A run that was stopped is never a pass, because the tests it did not reach made no claim.</remarks>
     public Verdict Verdict => Tests.Count switch
     {
         0 => Verdict.Skip,
         _ when Errored > 0 => Verdict.Error,
         _ when Failed > 0 => Verdict.Fail,
-        _ when Passed == 0 => Verdict.Skip,
+        _ when Passed == 0 || InterruptedAt is not null => Verdict.Skip,
         _ => Verdict.Pass,
     };
 
     /// <summary>The process exit code this run should produce.</summary>
     public int ExitCode => Verdict switch
     {
+        Verdict.Skip when InterruptedAt is not null => InterruptedExitCode,
         Verdict.Pass => 0,
         Verdict.Fail => 1,
         Verdict.Error => 2,
@@ -296,6 +304,9 @@ public sealed record RunReport
         if (Errored > 0)
             parts.Add($"{Errored} errored");
 
-        return $"{string.Join(", ", parts)} in {Duration.TotalSeconds:F1}s";
+        string summary = $"{string.Join(", ", parts)} in {Duration.TotalSeconds:F1}s";
+        return InterruptedAt is { } stopped
+            ? $"interrupted at {stopped.UtcDateTime:HH:mm:ss}Z: {summary}"
+            : summary;
     }
 }
