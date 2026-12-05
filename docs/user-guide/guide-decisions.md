@@ -378,3 +378,23 @@ None.
 
 - Word and PDF V1.4 are not rebuilt yet.
 - "Take release 0.3.0" holds only once the merge publishes v0.3.0.
+
+# Guide 1.5 (04/12/2026)
+
+## Decisions
+
+- **Version 1.5** (user, 04/12): files renamed `_V1.5` with `git mv`; one new history row, earlier rows unchanged.
+- **The body describes 0.4.0** (number agreed with the coordinating session, 04/12), with a list "Compared with 0.3.0"; the 0.3.0 list stays as history.
+- **Stopping a run** gets its own section: `--stop-file`, Ctrl+C and SIGTERM, exit code 130, the stopped-run markers in every report, and the record of a killed run.
+- **Counts** re-measured with the 0.4.0 Release build: trees and tags with `sasctl run <tree> --list`; `catalogue`, `catalogue channels` and `sweep --list`.
+
+## Applied
+
+- The Technical Writer rewrote both guides; a separate pass checked every changed line against the source and found ten defects, all fixed in both languages.
+- No denylist hit, ticket key or editorial note in the changed lines.
+- A paragraph in "The run command" and a line in "Compared with 0.3.0" (05/12) say that an option a command did not read before an early error is reported as not read, not as unknown.
+
+## Open threads
+
+- Word and PDF V1.5 are not rebuilt yet.
+- "Take release 0.4.0" holds only once the merge publishes v0.4.0.
