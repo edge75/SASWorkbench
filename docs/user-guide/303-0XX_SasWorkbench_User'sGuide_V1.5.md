@@ -2,7 +2,7 @@
 
 **User Guide**
 
-Document 303-0XX, version 1.4
+Document 303-0XX, version 1.5
 
 **Document revision history**
 
@@ -13,12 +13,13 @@ Document 303-0XX, version 1.4
 | 1.2 | 09/11/2026 | Describes SasWorkbench 0.2.3: the `host warm up`, hand pay, power cycle and memory fault steps, more manual stimuli, and `sasctl nvram games`. | Alessio Brizi |
 | 1.3 | 11/11/2026 | Describes SasWorkbench 0.2.4: says how to cause `$32` with nvman, and how sequenced cases keep the link alive and resynchronise the machine around manual steps. | Alessio Brizi |
 | 1.4 | 26/11/2026 | Describes SasWorkbench 0.3.0: the serial link on Linux and `sasctl probe --serial`, the new script steps and machine declarations, and what the software machine and the `manual` stimulus now offer. | Alessio Brizi |
+| 1.5 | 04/12/2026 | Describes SasWorkbench 0.4.0: stopping a run with its reports (`--stop-file`, Ctrl+C, SIGTERM, exit code 130), the record written as the run goes, and the declared devices and demo stimuli added since 0.3.0. | Alessio Brizi |
 
 # About this document
 
 ## Purpose
 
-This guide explains how to use SasWorkbench 0.3.0 to test a gaming machine over the SAS protocol.
+This guide explains how to use SasWorkbench 0.4.0 to test a gaming machine over the SAS protocol.
 It covers installation, the serial and TCP links, running the suites, the reports, the window and
 reading a recorded run, byte by byte.
 
@@ -113,10 +114,17 @@ These have not been measured yet:
 - other types of serial port, for example a UART dedicated to SAS;
 - the serial link on Linux, which 0.3.0 introduces.
 
-The reports and the window of 0.3.0 still mark the serial link as UNVERIFIED. On Windows their
+The reports and the window of 0.4.0 still mark the serial link as UNVERIFIED. On Windows their
 caveat sentence says that only the on-board UART of the IQ-2 has been measured, and SasWorkbench
 cannot tell that port from a USB adapter. On Linux it says that the link has not yet been measured
-on a board. The test of 29/10 concerns one board, one port and one configuration.
+on a board. On both it adds that the wakeup bit is not seen on received bytes. The test of 29/10
+concerns one board, one port and one configuration.
+
+Stopping a run was measured on 04/12/2026. The host was SasWorkbench on a Quixant IQ-2 running
+Windows, and the link was serial, from a COM port of the IQ-2 to a Quixant IQON-3 running QSP. A
+looping door test, stopped with its stop file after 30 seconds, stopped within 0.4 seconds and wrote
+`run.jsonl`, `run.html` and `run.md`. A run started while its stop file already existed refused to
+start, with exit code 2. This measurement says nothing new about the serial link on a Linux host.
 
 %%PAGEBREAK
 
@@ -179,9 +187,10 @@ machine's.": the link is faithful, but the other end is the software machine. Fo
 "Measured only on a Quixant IQ-2's on-board UART (serial.sys, 19200 baud); USB adapters are
 unmeasured, so treat a pass over one as untested." On Linux it is "Linux stick parity, checked on
 each port when it opens and refused if the driver drops it; not yet measured on a board, and USB
-adapters are unmeasured."
+adapters are unmeasured." From 0.4.0 both add "The wakeup bit is sent but not seen on received
+bytes, so cases that listen for a loop-break chirp are skipped."
 
-In 0.3.0 serial still carries the UNVERIFIED label, even after the test of 29/10/2026 on an
+In 0.4.0 serial still carries the UNVERIFIED label, even after the test of 29/10/2026 on an
 on-board UART. The section "What is verified" explains why.
 
 The provenance line appears in the console at the end of a run, in every report and in the window.
@@ -208,18 +217,114 @@ They are divided into three trees.
 | --- | --- | --- |
 | `tests/regression/` | the behaviour of SasWorkbench itself: link, channels, meters, tickets, polling | 50 in 21 files |
 | `tests/conformance/` | cases from the GSA conformance toolkit corpus, revision 1.2 | 3 in 3 files |
-| `tests/validation/` | cases written from the EGM test documents, revision 1.00, and two targeted topics | 680 in 144 files |
+| `tests/validation/` | cases written from the EGM test documents, revision 1.00, and three targeted topics | 683 in 145 files |
 
-Inside `tests/validation/`, the folder `egm-test-scripts-v1.00/` contains 632 tests in 136 files.
+Inside `tests/validation/`, the folder `egm-test-scripts-v1.00/` contains 633 tests in 136 files, and
+`demo-scripted-outcomes/` 2 tests in 1 file.
 
-The numbers in the table come from `sasctl run <tree> --list` on version 0.3.0.
+The numbers in the table come from `sasctl run <tree> --list` on version 0.4.0.
 
 The folder `tests/regression/wire/` contains a single test: the link comes up and the machine
 identifies itself. It is the first test to run on a new link.
 
-## Version 0.3.0 and its status
+## Version 0.4.0 and its status
 
-This guide describes SasWorkbench 0.3.0. Compared with 0.2.4, these things change in 0.3.0.
+This guide describes SasWorkbench 0.4.0. Compared with 0.3.0, these things change in 0.4.0.
+
+Running a suite and its reports:
+
+- `sasctl run --stop-file <file>` stops a run after the current step when the file appears, and the
+  run still writes its reports; Ctrl+C, and SIGTERM on Linux, do the same (section "Stopping a run"
+  in the chapter "Running the suites");
+- a stopped run lists the tests it did not reach as skipped, its summary starts with
+  `interrupted at`, and it exits with code 130, unless a test failed before the stop;
+- `run.jsonl` is written as the run goes, and a scripted test keeps every message (section "The
+  run.jsonl log" in the chapter "Reading a recorded run"); `sweep`, `floor`, `events` and `replay`
+  say when their own record lost its earliest messages;
+- the cases that set the machine's clock send today plus some days at 12:00:00, and the host always
+  puts the real time back afterwards, rounded to the nearest second (section "On a board");
+- `sasctl run --stimulus software` keeps the software machine's tickets in a temporary folder of its
+  own, deleted when the run ends;
+- a command that stops at an error before reading the rest of its options no longer says that those
+  options do not exist: it says they were not read (section "The run command").
+
+The link:
+
+- a serial link sends the wakeup bit but does not see it on received bytes, so the cases that listen
+  for a loop-break chirp are skipped with that reason instead of failing; the records say whether
+  the wakeup bit was seen on received bytes;
+- an exception that arrives straight after a late answer to an earlier poll is reported, no longer
+  discarded with that answer;
+- on Linux the reply time of each poll is no longer a hundred times too long;
+- `sasctl probe --serial` names the serial card's driver also for renamed device nodes and on Linux
+  6.5 or later.
+
+The script language (Appendix B):
+
+- a case can declare the machine's devices: `machine coin acceptor on|external`, `machine hopper on`,
+  `machine reels on`, `machine partial pay on`, `machine bet button on`, `machine tournament on`,
+  `machine poker on`, `machine memory faults on`, `machine period meters on`, `machine credit key on`
+  and `machine handpay receipts on`; the software machine is built with them, and any other machine
+  that cannot stand in for them skips the case;
+- new stimulus steps: coins, coin acceptor, hopper and reel faults, the hopper's level and limit,
+  wins paid from the hopper, the cashbox, a cancelled hand pay, a hand pay reset to the credit meter,
+  poker holds and draws, a tilt, out of service, a low battery, clearing the period meters,
+  restricted tickets, game recall and the bet button;
+- `host send lp ... with bad crc` sends a long poll with a wrong CRC, which the machine must ignore
+  or refuse;
+- `host expect busy reply to lp <hh>` asserts the busy reply: the machine's address followed by `00`;
+- `host send lp <hh> with <field>=saved.<name>` sends a value remembered from an earlier reply, and a
+  field of raw bytes is written in hexadecimal;
+- `host send lp 7F data clock+<n>d` sends today plus n days at 12:00:00, and
+  `host expect field ... clock+<n>d.<field>` checks it.
+
+The software machine, used with `--loopback --stimulus software`:
+
+- it has a coin acceptor, a hopper, reels, partial pay, a bet-one button, tournaments, draw poker,
+  memory devices reporting every fault, period meters or a credit-meter key only when the case
+  declares them;
+- it plays the game the player chose, keeps each game's meters, recalls past games, answers busy
+  where its platform does, and keeps each kind of ticket on its own meters;
+- the host can clear its hand pays with long poll `$94` and have a jackpot paid onto the credit
+  meter with `$A8`, except a jackpot above the platform's default upper limit;
+- it reports a general tilt, out of service, a low battery and restricted tickets, and acknowledges
+  the sound on and off long polls;
+- it answers a validation number before it prints the ticket or raises the hand pay; a legacy bonus
+  hand pay reports its reset ID as the platform does, and a bonus released during an attendant
+  reset becomes the next reported hand pay.
+
+The `qpm` stimulus, against the demo:
+
+- with an audit keyswitch declared it opens the attendant menu, and it jams the note acceptor and
+  clears the jam with the reset keyswitch;
+- with `--egm-exe <file>` it power cycles the demo by restarting that executable, and asks for AFT
+  registration with the demo's F10 key;
+- with `--egm-bet-credits <n>` it plays games, holds a game open and chooses the first enabled game,
+  never with a stated win;
+- with the scripted-outcomes build of the demo it gives a losing game or a progressive win
+  (`--egm-outcomes`), and the provenance line labels the run `machine: scripted outcomes (dev build)`;
+- a step the demo can never carry skips the case before it starts; a step it refuses during a case
+  ends the case, and the later steps are skipped with the same reason;
+- `egm settle` also reads a ticket left unread, resets a hand pay left open and makes the printer the
+  cash-out device again.
+
+The `manual` stimulus also offers the coin acceptor, the hopper, the reels and the cashbox, a
+cancelled hand pay, tournaments, poker, the host's hand pay reset and reset to the credit meter, the
+machine's own faults, period meters, the credit-meter key, restricted tickets, playing a chosen
+game, game recall and a busy machine (Appendix C).
+
+Capabilities and the test trees:
+
+- every environment also offers `host.bad_crc`, `host.busy_reply`, `host.game_meter_delta` and
+  `host.length_prefixed_silence`; a serial link withholds `host.chirp`, with the reason (Appendix C);
+- the build decodes the replies to long polls `$94` (remote hand pay reset), `$95` to `$99`
+  (tournament meters) and `$A8` (hand pay reset method), and reads the card held event as one card
+  held or released;
+- `tests/validation/demo-scripted-outcomes` holds two cases for the scripted-outcomes build of the
+  demo, and more cases of `egm-test-scripts-v1.00` run on the software machine when they declare the
+  devices they need.
+
+0.3.0 changed these things, compared with 0.2.4.
 
 The serial link:
 
@@ -272,7 +377,8 @@ The software machine, used with `--loopback --stimulus software`:
   an attendant and an operator menu, answers long poll `$21` with a ROM signature, and switches its
   note acceptor on and off;
 - it has a service button and note acceptor and printer faults, but no coin acceptor, hopper or
-  reels, because the platform it mirrors has none: the cases that need them are still skipped;
+  reels, because the platform it mirrors has none: the cases that need them are still skipped (from
+  0.4.0 a case can declare them, and the software machine is then built with them);
 - it holds a real-time event until the host acknowledges it, and takes a repeated identical long
   poll as an implied NACK;
 - a hand pay or legacy bonus poll repeated with its CRC is answered again, not taken as
@@ -294,7 +400,7 @@ Capabilities, outcomes and the test trees:
 - every environment now offers `host.chirp`, `host.timing`, `host.poll_without_wakeup`,
   `host.progressive_broadcast`, `host.validation_sequence`, `host.compare_replies` and
   `host.meter_arithmetic`; `host.collision` and `host.byte_timing` are still not offered
-  (Appendix C);
+  (Appendix C); from 0.4.0 a serial link withholds `host.chirp`;
 - more capabilities are asked of the machine after the link comes up, such as `machine.aft`,
   `machine.legacy_bonus`, `machine.sas_progressives` and `machine.multiple_games` (Appendix C);
 - a long poll answered with the ROM signature instead of its reply ends `AnsweredWithRomSignature`
@@ -392,7 +498,7 @@ corrections. The serial transport has not changed since then, except for its cav
 
 SasWorkbench is published as a release on GitHub, each release with the Windows and Linux packages
 and a `SHA256SUMS` file. Release 0.1.0 does not contain many of the functions
-described here. To use the functions of 0.3.0, take release 0.3.0 or build it from source, as the
+described here. To use the functions of 0.4.0, take release 0.4.0 or build it from source, as the
 chapter "Installation" explains.
 
 %%PAGEBREAK
@@ -476,7 +582,7 @@ sasctl --version
 The reply is the version number alone:
 
 ```
-0.3.0
+0.4.0
 ```
 
 Then ask `sasctl` what it can do in this environment:
@@ -539,7 +645,13 @@ CRC: byte `01` leaves with Mark parity, then the port switches to Space and `1F`
 polls also carry a two-byte CRC, with Space parity: for example long poll `$01` on the wire is
 `1.01 0.01 0.51 0.08`. A general poll `1.81` is a single byte with Mark parity.
 
-On receive the ninth bit is not needed: a machine never sets the wakeup bit in its replies.
+On receive the port does not see the ninth bit. A machine never sets the wakeup bit in its replies,
+so the replies read correctly. The loop-break chirp, however, is the machine's own address sent with
+the wakeup bit while nobody polls it, and on a serial port it cannot be told from a data byte. From
+0.4.0 a serial link therefore withholds `host.chirp`: the tests that require it, those with
+`host expect no chirp` included, are skipped before they start, with the reason
+`host.chirp: this link does not report the wakeup bit on received bytes, so a chirp cannot be told
+from its address byte sent as data`.
 
 This scheme works only if every byte leaves the port with the parity it should have. An adapter that
 collects the writes and sends them together breaks the scheme. The fault shows up as a machine that
@@ -697,8 +809,9 @@ For comparison, the demo over TCP on 17/10 had given 77 / 8 / 0 in the same swee
 The test on the board confirms the cause of the `3F` replies. For the long polls it confirms that the
 two fixes work together, not which of the two was needed: 0.2.1 introduced them together.
 
-0.3.0 still marks the serial link as UNVERIFIED. The caveat sentence names the one port measured,
-the on-board UART of the IQ-2, and says that USB adapters have not been measured.
+0.4.0 still marks the serial link as UNVERIFIED. The caveat sentence names the one port measured,
+the on-board UART of the IQ-2, says that USB adapters have not been measured, and says that the
+cases that listen for a loop-break chirp are skipped.
 
 ## Settings on the machine
 
@@ -733,7 +846,7 @@ poll `$A0`, which describes the enabled functions.
 The silence of a long poll can therefore be a machine setting, not a fault. Before you look for a
 link problem, check which channel the command's category belongs to.
 
-The following table gives the output of `sasctl catalogue channels` in 0.3.0. The data are read
+The following table gives the output of `sasctl catalogue channels` in 0.4.0. The data are read
 from the machine's library.
 
 | Category | Gated long polls | Filtered exceptions | `$A0` bits cleared |
@@ -872,7 +985,8 @@ no gaming machine connected to tcp 127.0.0.1:9760 (listen) within 10s
 A demo that is slow to start needs more time: use for example `--wait-for-machine 30s`.
 
 Against the demo, and only against the demo, the stimulus can be `qpm`. With `qpm` SasWorkbench
-drives the demo's simulated peripherals: doors, buttons, banknotes and tickets. The chapter
+drives the demo's simulated peripherals: doors, buttons, banknotes and tickets, and with the options
+of 0.4.0 also the audit key, games, power cycles and AFT registration. The chapter
 "Running the suites" explains the stimuli.
 
 ## Against the software machine
@@ -910,6 +1024,16 @@ An option that the command does not read is not ignored. The command runs anyway
 warning such as `warning: '--serail' is not an option of 'sasctl run'`. The warning changes the exit
 code only if the command would have exited with 0: in that case it exits with 2. A run with failures
 stays at 1, and a run with all its tests skipped stays at 3.
+
+A command that stops at an error exits with 2 before it reads the rest of its options. It does not
+call those options unknown. For example, `sasctl run tests/validation --report log --out reports`
+prints the error about `log`, then:
+
+```
+note: '--out' was not read before 'sasctl run' stopped at the error above.
+```
+
+A name that sasctl does not know still gets the warning.
 
 ## The link options
 
@@ -995,7 +1119,11 @@ a memory fault. In 0.3.0 it also offers note acceptor and printer faults, the at
 operator menus, a game held open and a cash out held open, the jackpot and credit limits, AFT
 registration and settings, legacy bonusing, the choice of game and denomination, switching a game
 on or off, the poll address, a component change, a progressive win, the bet button, and reading a
-page of the machine's menu. Appendix C lists the capabilities. For a power cycle the console asks the person to cut the machine's power, restore it
+page of the machine's menu. In 0.4.0 it also offers, for a person at a cabinet that has them, the
+coin acceptor, the hopper, the reels, the cashbox, a cancelled hand pay, tournaments, draw poker,
+the host's hand pay reset and reset to the credit meter, a tilt, out of service, the backup
+battery, period meters and their clear, the credit-meter key, restricted tickets, playing a chosen
+game, game recall and a busy machine. Appendix C lists the capabilities. For a power cycle the console asks the person to cut the machine's power, restore it
 and wait until it has booted: confirm only then. A memory fault prompt adds a line that starts with
 `How:`: it says how to cause the fault and, for the faults a QSP machine never raises, to answer `N`.
 On a QSP machine, `cmos-lost` ($32) is caused by dumping the NVRAM with nvman,
@@ -1019,11 +1147,21 @@ With `software` the software machine acts: banknotes, tickets, games, the cashou
 buttons, eight doors, hand pays, a change of the accounting denomination, real-time events, note
 acceptor and printer faults, power cycles, memory faults and memory clears, the menus, games and
 cash outs held open, the limits, AFT and legacy bonusing settings, progressive wins, the choice of
-game and denomination, the poll address and a component change. It is used only in loopback.
+game and denomination, the poll address and a component change. In 0.4.0 it also plays the game
+the player chose, recalls past games, has its hand pays cleared by the host, raises a tilt, out of
+service and a low battery, and takes the operator's restricted ticket setting. It is used only in
+loopback.
 
-The software machine has only what the platform it mirrors has: no coin acceptor, hopper or reels,
-and only the memory faults that the platform reports. The cases that need anything
-else are skipped on a software run.
+By default the software machine has only what the platform it mirrors has: no coin acceptor, hopper
+or reels, and only the memory faults that the platform reports. From 0.4.0 a case can declare more,
+with `machine coin acceptor on`, `machine hopper on`, `machine reels on`, `machine tournament on`,
+`machine poker on`, `machine memory faults on` and the other declarations of Appendix B, and the
+software machine is then built with them. The cases that need anything else are skipped on a
+software run.
+
+`sasctl run --stimulus software` gives the software machine a folder of its own for the tickets it
+prints, under the system's temporary folder, and deletes it when the run ends. A run therefore never
+reads the tickets of another run.
 
 ### qpm
 
@@ -1035,15 +1173,41 @@ With `qpm` a hand pay is a banknote followed by the cashout button, and its rese
 keyswitch, if the demo declares those buttons. Appendix B, "Stimuli", says what the host sends
 around them.
 
-The two options make sense only with `qpm`. With another stimulus the command replies
-`error: --qpm-shm and --egm-resources only mean something with --stimulus qpm.`
+In 0.4.0 `qpm` also works these parts of the demo:
+
+| What | What it needs |
+| --- | --- |
+| the attendant menu, with the audit keyswitch | an audit keyswitch declared in `Resources` |
+| a note jam, and clearing it with the reset keyswitch | a reset keyswitch declared, to clear the jam |
+| a power cycle, by stopping and restarting the demo | `--egm-exe <file>`, the demo's executable |
+| AFT registration, with the demo's F10 key | `--egm-exe <file>` |
+| playing games, a game held open, choosing the first enabled game | `--egm-bet-credits <n>`, the credits one bet multiplier wagers, and a play button and bet buttons declared |
+| a losing game or a progressive win | the scripted-outcomes build of the demo, which reads its outcomes from `--egm-outcomes <dir>`, by default `C:\ProgramData\saswb\outcomes` |
+
+`--egm-exe` names one file: only a process running from exactly that file is touched. A game asked
+for with a stated win is refused, because the demo decides its own outcomes; only its
+scripted-outcomes build takes a losing game or a progressive win from the host. A run against that
+build carries `machine: scripted outcomes (dev build)` in its provenance line, so its results are
+never mistaken for those of the plain demo.
+
+`egm settle` on the demo first deals with what a failed case may have left: it reads a ticket left
+unread, resets a hand pay left open and makes the printer the cash-out device again. Then it shuts
+the doors.
+
+A step that the demo can never carry, such as the operator menu or a jackpot, skips the case before
+it starts, with the reason. A step that the demo refuses during a case ends the case: the steps
+after it are skipped with the same reason, because they would measure a machine that nobody drove.
+
+The demo options make sense only with `qpm`. With another stimulus the command replies
+`error: --qpm-shm, --egm-resources, --egm-exe, --egm-bet-credits and --egm-outcomes only mean something with --stimulus qpm.`
 
 > On a board never use `--stimulus qpm`, `sasctl qpm` or `sasctl nvram`. These commands write into the shared region of the simulated peripherals and into the demo's memory file. On a board the demo is not there, and the memory file at the default path, `C:\ProgramData\quixant\launchpad\nvram.bin`, may be the one of the machine under test.
 
 Even the safe commands write a file on the PC that runs them. Every `sasctl probe`, and every
 `sasctl run` that opens a link, creates the folder `C:\ProgramData\qpm_simulator\wallet` if it is
-missing. It is the folder where the simulated printer places the tickets, and loopback runs place
-there the tickets printed by the software machine. `--list` does not create it.
+missing. It is the folder where the simulated printer places the tickets. A `sasctl run` with
+`--stimulus software` uses a temporary folder of its own instead, as the section "software" says.
+`--list` does not create it.
 
 ### When a stimulus is not possible
 
@@ -1064,17 +1228,17 @@ Every test can carry tags, written in the script with `tag`. Two options use the
 
 The name is written with or without `@`. Each option accepts only one tag.
 
-These are the most used tags in the test trees of 0.3.0:
+These are the most used tags in the test trees of 0.4.0:
 
 | Tag | Tests that carry it |
 | --- | --- |
-| `@egm-test-scripts` | 632 |
-| `@needs-a-person` | 335 |
-| `@needs-stimulus` | 292 |
-| `@wire-only` | 124 |
-| `@chapter-16`, `@chapter-6`, `@chapter-10`, `@chapter-4` | 90, 72, 72, 60 |
-| `@destructive` | 58 |
-| `@finding` | 48 |
+| `@egm-test-scripts` | 633 |
+| `@needs-stimulus` | 339 |
+| `@needs-a-person` | 296 |
+| `@wire-only` | 122 |
+| `@chapter-16`, `@chapter-6`, `@chapter-10`, `@chapter-4` | 90, 72, 73, 60 |
+| `@destructive` | 59 |
+| `@finding` | 54 |
 | `@accounting-denomination` | 44 |
 | `@needs-configuration` | 21 |
 | `@channel2` | 8 |
@@ -1083,7 +1247,7 @@ For example, `--tag wire-only` runs only the tests tagged `@wire-only`, such as 
 
 ### On a board
 
-The `@destructive` tag marks the 58 tests that change the machine heavily: memory or meter resets,
+The `@destructive` tag marks the 59 tests that change the machine heavily: memory or meter resets,
 power cycles, hand pays. They are all in `tests/validation`. Almost all of them require a person at
 the machine, with `--stimulus manual`, or a capability that `none` does not offer, so with
 `--stimulus none` they are skipped. On a board, exclude them anyway:
@@ -1108,8 +1272,8 @@ too, the host sets the real time back with `$7F` and reads it back with `$7E`, a
 machine's clock back, for example because the link is gone or the machine is at address 0, the case
 ends in error with `clock NOT restored`, and the run repeats it at the end with the real time. Set the
 machine's clock by hand; if the machine runs on this computer, run `w32tm /resync` as administrator.
-The first Ctrl+C stops a run after the current step and still puts the clock back; a second Ctrl+C
-stops at once and does not.
+A run stopped with its stop file, the first Ctrl+C or the first SIGTERM still puts the clock back; a
+second Ctrl+C or SIGTERM stops at once and does not (section "Stopping a run").
 
 Before a run on a board, list the tests with `--list`, then read in the scripts which commands they
 send: `--list` shows the tests, not the commands.
@@ -1162,7 +1326,70 @@ Always ask for at least `jsonl`. It is the log from which the other commands rea
 `find`, `replay`, `record` and `transactions`. The `extended` report can also be obtained later,
 from `run.jsonl`, with `sasctl explain`.
 
+From 0.4.0 `run.jsonl` is written as the run goes, and each test keeps every message it exchanged:
+see "The run.jsonl log" in the chapter "Reading a recorded run".
+
 Appendix E describes the content of each format.
+
+## Stopping a run
+
+A run can be stopped before it ends, and it still writes the reports that `--report` asks for. There
+are three ways to ask:
+
+| How | Where |
+| --- | --- |
+| `--stop-file <file>`: the run stops when the file appears | Windows and Linux; useful where Ctrl+C cannot be sent, such as a remote shell |
+| Ctrl+C in the console | Windows and Linux |
+| SIGTERM, as a service manager or a remote shell sends it | Linux |
+
+The run looks for the stop file every half second. When the file appears, it prints this line on
+the error output, with the file as the option names it:
+
+```
+  <file> appeared: stopping after the current step and writing what ran; a clock a case moved is put back first.
+```
+
+After Ctrl+C the line starts with `Ctrl+C (again to stop now, with no report)`, and after SIGTERM
+with `SIGTERM (again to stop now, with no report)`.
+
+The run then does these things:
+
+1. it lets the step in progress end; a `host wait` or `host warm up` in progress is cut short at
+   once, and is skipped with the reason `the run was stopped during this wait`;
+2. it runs no more steps of that test: the next step is skipped with the reason
+   `the run was cancelled`; the test ends in SKIP, unless one of its steps had already failed or
+   ended in error;
+3. it puts back a clock that the case moved, as the section "On a board" describes;
+4. it lists every test it did not reach as SKIP, with the reason
+   `the run was stopped before this test`;
+5. it prints the summary and writes the reports.
+
+The summary starts with `interrupted at` and the time, in UTC, followed by the usual counts. A
+stopped run is never a PASS. With no test failed or in error before the stop, its outcome is SKIP
+and it exits with code 130. A test that failed before the stop still gives FAIL and code 1, and a
+test in error still gives ERROR and code 2.
+
+The reports say that the run was stopped:
+
+| Report | What it says |
+| --- | --- |
+| `html`, `md` | before the results, `Stopped at <date and time>, before the run finished.` followed by `The test that was running is a skip, whatever its steps had shown so far, and the tests after it never started.` |
+| `junit` | the `interrupted` attribute of `testsuites`, with the time the run was stopped |
+| `jsonl` | the `interruptedAt` field of the `run` line |
+| `extended` | the `interrupted` line of the header |
+
+The stop file is left in place. A run refuses to start while its stop file exists, because it
+would stop at once:
+
+```
+error: the stop file <file> already exists, so the run would stop at once. Delete it first.
+```
+
+The exit code is then 2. Delete the file before the next run.
+
+A second Ctrl+C, or a second SIGTERM, stops the program at once. It writes no report and does not put
+back a clock that a case moved. With `--report jsonl`, `run.jsonl` still holds what the run had
+written up to that moment.
 
 ## The exit codes
 
@@ -1172,10 +1399,14 @@ Appendix E describes the content of each format.
 | 1 | at least one test failed |
 | 2 | the program could not do what was asked |
 | 3 | nothing was tested: every test was skipped |
+| 130 | the run was stopped before it finished, and found nothing wrong until then |
 
-Code 2 covers three cases: an error in the command line or in a script, a run in which at least one
-test ended in error (ERROR), and an unread option in a command that would otherwise have exited
-with 0.
+Code 2 covers four cases: an error in the command line or in a script, a run in which at least one
+test ended in error (ERROR), a record that could not be written, and an unread option in a command
+that would otherwise have exited with 0.
+
+Code 130 says that the run was stopped with its stop file, Ctrl+C or SIGTERM. The tests it did not
+reach are listed as skipped: run them again to know their outcome.
 
 Code 3 is not a success. A suite that could not test anything must not look like a suite that
 tested everything. For example, a loopback run without `--stimulus software` exits with 3.
@@ -1198,14 +1429,15 @@ At the end it prints the provenance line, which starts with `over`, and the summ
 ```
 
 The summary counts the tests by outcome: `passed`, `failed`, `skipped`, `errored`. After the
-failures, `(N labelled a finding)` can appear, as explained later.
+failures, `(N labelled a finding)` can appear, as explained later. A stopped run puts
+`interrupted at <time>Z:` in front of the counts.
 
 The outcome of the run follows fixed rules:
 
 1. no test run: SKIP;
 2. at least one test in error: ERROR;
 3. otherwise, at least one test failed: FAIL;
-4. otherwise, no test passed: SKIP;
+4. otherwise, no test passed, or the run was stopped: SKIP;
 5. otherwise: PASS.
 
 Appendix D explains how the outcome of a step and of a test is calculated.
@@ -1252,7 +1484,7 @@ Other reasons come from the link:
 A test written only as notes, still to be written, is skipped with the reason
 `no steps are written yet; the case holds only its notes`. A test whose notes cannot become steps
 on any machine available here requires instead the capability it waits on, such as
-`machine.restricted_tickets`, and is skipped with that name.
+`machine.wap_progressives`, and is skipped with that name.
 
 In the run of `tests/regression` on the board on 29/10, with `--stimulus none`, the most frequent
 skips were these three, with 17, 5 and 4 tests, the same with 0.2.0 and with 0.2.1:
@@ -1263,10 +1495,15 @@ stimulus.ticket: this environment provides no 'stimulus.ticket'
 stimulus.real_time_events: this environment provides no 'stimulus.real_time_events'
 ```
 
-Some capabilities are not offered by any environment in 0.3.0, for example `stimulus.hopper` and
-`host.collision`. The tests that require them are always skipped. Others, such as
+Some capabilities are not offered by any environment in 0.4.0, for example `host.collision` and
+`host.byte_timing`. The tests that require them are always skipped. Others, such as
 `stimulus.handpay` and `machine.power_cycle`, are offered only by some stimuli: with
-`--stimulus none` the tests that require them are skipped. Appendix C lists them.
+`--stimulus none` the tests that require them are skipped. Others again, such as `machine.hopper`,
+are offered by the software machine only when the test declares the device. Appendix C lists them.
+
+On a serial link the tests that require `host.chirp` are skipped before they start, with the reason
+`host.chirp: this link does not report the wakeup bit on received bytes, so a chirp cannot be told
+from its address byte sent as data` (chapter "The serial link", section "The wakeup bit").
 
 ## What to expect from tests/regression on a board
 
@@ -1332,7 +1569,7 @@ letting the general polls read the exceptions.
 
 ## The fixed times
 
-Some times are fixed in 0.3.0. Only three can be changed from the command line.
+Some times are fixed in 0.4.0. Only three can be changed from the command line.
 
 | Time | Value | Changed with |
 | --- | --- | --- |
@@ -1372,13 +1609,19 @@ when to use it and what it does on a board. Appendix A lists all the options.
 | `egm` | yes | no | the board is not needed |
 | `qpm`, `nvram` | no | yes | never |
 
+`sweep`, `floor`, `events` and `replay` keep a wire record of limited size. From 0.4.0, when the
+record has lost its earliest messages, the command prints a `warning:` line on the console and adds
+the same sentence to the caveat of its report:
+`The wire record keeps only the last <n> messages; the first <m> were not kept.` The tests of
+`sasctl run` have no such limit.
+
 ## sweep
 
 `sweep` asks the machine every command in the catalogue that can be asked, and records what comes
 back. It makes no assertions: it is used to obtain real bytes for every reply, and to check a layout
 against those bytes.
 
-A command that changes the machine is not sent. 0.3.0 asks 85 of the 124 commands in the catalogue
+A command that changes the machine is not sent. 0.4.0 asks 85 of the 124 commands in the catalogue
 and withholds 39. Among those withheld are `$01` (stop play), `$02` (start play), `$0E` (real-time
 events), `$21` (ROM signature) and the commands that move money.
 
@@ -1581,7 +1824,7 @@ Catalogue, generated from the gaming machine library's own headers
   meters       196
 
 Of those, what this build can decode field by field
-  replies      86 of 124
+  replies      110 of 124
   events       10 exception payloads, and 2 the library names and never produces
   meters       40 readable by name
 ```
@@ -1829,8 +2072,20 @@ run: the address and channel written in the scripts apply.
 
 `Run` closes the interactive link, carries out the run and then reopens the link. At the end the
 window shows a summary like the console's, for example `PASS` followed by
-`49 passed in 107.4s`. `Cancel` writes `cancelling…`, then
+`49 passed in 107.4s`.
+
+`Cancel` stops the run as the stop file does in `sasctl run` (section "Stopping a run" in the chapter
+"Running the suites"). The status line first says
+`cancelling after the current step; a clock a case moved is put back first…`. When the run has
+stopped, the outcome in the summary is followed by `interrupted at` and the counts, the tests not
+reached are listed as skipped, and the status line says
+`run stopped; the tests it did not reach are listed as skipped`.
+`Write report` then writes the report of the stopped run. A run cancelled before its first test
+began has no report, and the status line says
 `run cancelled; the tests that had already finished are in the stream`.
+
+Closing the window during a run stops it in the same way, and waits up to 30 seconds for a clock
+that a case moved to be put back.
 
 The tree shows folders, files and tests. Each test has the outcome, the name, the tags and the
 required capabilities. A test that has not run shows `NOT RUN`. A folder shows the worst outcome
@@ -2000,7 +2255,7 @@ With `--report jsonl` a run writes `run.jsonl`. Each line of the file is a JSON 
 
 | `kind` | One line for | Main fields |
 | --- | --- | --- |
-| `run` | the run, in the first line | `verdict`, `exitCode`, `passed`, `failed`, `skipped`, `errored`, `provenance`, `capabilities` |
+| `run` | the run, in the first line | `verdict`, `exitCode`, `passed`, `failed`, `skipped`, `errored`, `interruptedAt`, `provenance`, `capabilities` |
 | `test` | each test | `name`, `file`, `line`, `verdict`, `assertions`, `skipReason`, `tags`, `requires` |
 | `step` | each step | `description`, `verdict`, `isAssertion`, `expected`, `actual`, `reason`, `atMs` |
 | `wire` | each message on the wire | `direction`, `channel`, `address`, `atMs`, `symbols`, `note` |
@@ -2019,6 +2274,43 @@ bit, `0.1F` is the command.
 
 The log is the source of every other reading. `explain`, `find`, `replay`, `record` and
 `transactions` read this file, and the `run.html` report contains a copy of it.
+
+`interruptedAt` is the time a stopped run was stopped; it is `null` for a run that ended on its own.
+
+From 0.4.0 each test holds every message it exchanged, however long it ran. Up to 0.3.0 a scripted
+test kept only its last 8192 messages.
+
+### The record of a run that was killed
+
+From 0.4.0 `run.jsonl` is written as the run goes, and each line is written to the file as soon as
+it is complete. In this form the file is built like this:
+
+- the first line is `run`, with `"unfinished":true`;
+- each test gets its `test` line when it starts, as SKIP with the reason
+  `the run stopped before this test finished`;
+- its `step` and `wire` lines follow as they happen;
+- when the test ends, a fifth type of line, `outcome`, gives its real outcome, duration and skip
+  reason.
+
+When the run ends, however it ends, the file is replaced by the complete report described above.
+The form written as it goes stays only when the process could not end: killed from outside, or
+stopped with a second Ctrl+C or SIGTERM.
+
+Such a record still reads with `explain`, `find` and the other commands:
+
+- every test, step and message up to the moment the process died is there;
+- the test that was running reads as SKIP, with the reason
+  `the run stopped before this test finished`, and the tests after it are missing;
+- the run reads as stopped at the latest moment the file describes;
+- a last line cut in the middle is reported as one line that could not be read, and everything
+  before it still reads.
+
+If the record cannot be written as the run goes, for example because the disk is full, the run goes
+on. At the end the console prints a line that starts with `!! streaming to` and says where the
+record stopped; the run still replaces the file with the complete report, and exits with code 2. If
+the complete report cannot replace the file, the console prints a line that starts with
+`!! the complete report could not replace`, the file keeps only what was written as the run went,
+and the exit code is again 2.
 
 ## The explain command
 
@@ -2042,6 +2334,7 @@ The header describes the whole run:
 | `started` | start time, in UTC and in local time |
 | `duration` | duration |
 | `verdict` | outcome and summary |
+| `interrupted` | only for a stopped run: when it was stopped, before the run finished |
 | `carried over` | the provenance line |
 | `provided` | the capabilities that the environment offered |
 
@@ -2383,7 +2676,12 @@ from 0.2.1 on.
 | Code 2 with all tests passed | an option that the command does not read | read the warning `warning: '--...' is not an option of ...` |
 | Code 2 and no test run | error in the command line or in a script | read the `error:` message, which gives the file and line |
 | `error: --out says where reports go, but no --report says which to write.` | `--out` without `--report` | add `--report`, for example `--report html,jsonl` |
-| Skip `<capability>: this environment provides no '<capability>'` | a stimulus or a function is missing | choose the right stimulus; some capabilities do not exist in 0.3.0 (Appendix C) |
+| Exit code 130 | the run was stopped with its stop file, Ctrl+C or SIGTERM, and nothing had failed until then | read the reports: the tests not reached are listed as skipped; run them again |
+| `error: the stop file <file> already exists, so the run would stop at once. Delete it first.` | the stop file of an earlier run is still there | delete the file, then start the run |
+| A line that starts with `!! streaming to`, and code 2 | `run.jsonl` could not be written as the run went | free space or permissions in the `--out` folder; unless the next row's line follows, the file holds the complete report |
+| A line that starts with `!! the complete report could not replace`, and code 2 | the complete report could not replace `run.jsonl` at the end | free space or permissions in the `--out` folder; the file keeps only what was written as the run went |
+| Skip `<capability>: this environment provides no '<capability>'` | a stimulus or a function is missing | choose the right stimulus; some capabilities do not exist in 0.4.0 (Appendix C) |
+| Skip `host.chirp: this link does not report the wakeup bit on received bytes, ...` | a test that requires `host.chirp`, on a serial link | expected on serial; run the case over TCP against the demo |
 | Outcome `AnsweredWithEvent` | an exception queued, with real-time reporting active | empty the queue with `host forget exceptions` before the long poll; do not leave reporting on |
 
 ## Test failures
@@ -2562,7 +2860,7 @@ frequent case is an expectation written for another machine.
 
 %%APPENDIX Appendix A - sasctl command reference
 
-This appendix lists every command and every option of `sasctl` 0.3.0. The descriptions come from
+This appendix lists every command and every option of `sasctl` 0.4.0. The descriptions come from
 the text of `sasctl --help`, and for `nvram` also from `sasctl nvram --help`. A duration is written
 as `200ms`, `5s` or `2m`.
 
@@ -2598,10 +2896,14 @@ folder.
 | `--wait-for-machine <duration>` | how long a link waits for the machine to call | `10s` |
 | `--egm-resources <dir>` | the demo's resources folder (only with `qpm`) | |
 | `--qpm-shm <file>` | the shared region of the peripherals (only with `qpm`) | usual place |
+| `--egm-exe <file>` | the demo's executable: lets a case power cycle it and post its registration key; only a process running from exactly this file is touched (only with `qpm`) | |
+| `--egm-bet-credits <n>` | the credits one bet multiplier wagers on the demo's first enabled game; lets a case play, hold a game and choose that game, never with a stated win (only with `qpm`) | |
+| `--egm-outcomes <dir>` | where the demo's scripted-outcomes build takes the outcomes a case asks for: a progressive win or a losing game (only with `qpm`) | `C:\ProgramData\saswb\outcomes` |
 | `--report <formats>` | `html`, `junit`, `md`, `jsonl`, `extended`, separated by commas | none |
 | `--out <dir>` | where to write the reports; needs `--report` | `runs/<date>-<time>` |
 | `--tag <name>` | runs only the tests with this tag | |
 | `--skip-tag <name>` | skips the tests with this tag | |
+| `--stop-file <file>` | stops after the current step, and writes the reports, when this file appears; Ctrl+C and SIGTERM do the same; the file is left in place, and a run refuses to start while it exists | |
 | `--list` | lists the tests that would run and stops | |
 | `--quiet` | prints only the summary | |
 
@@ -2845,7 +3147,7 @@ polling round costs.
 
 %%APPENDIX Appendix B - The script language
 
-This appendix describes the script language of SasWorkbench 0.3.0. The examples come from the
+This appendix describes the script language of SasWorkbench 0.4.0. The examples come from the
 scripts in the `tests/` folder of the repository, except where stated otherwise.
 
 **Structure of a file**
@@ -2948,8 +3250,12 @@ before `host forget exceptions`: if the link is not up, the step fails with
 | `host send gp draws [event\|bare] <exception>\|any [or silence]` | `host send gp draws bare slot_door_opened` |
 | `host send lp <hh> [data <hex>] draws event <exception> [or silence]` | `host send lp 1F draws event slot_door_opened` |
 | `host send lp <hh> [data <hex>] without wakeup` | `host send lp 1F without wakeup` |
+| `host send lp <hh> [data <hex>\|with <field>=<value> ...] with bad crc` | `host send lp 21 data 1234 with bad crc` |
+| `host send lp <hh> with <field>=saved.<name> ... [to <hh>]` | `host send lp B0 with denomination=saved.denomination base_command=$B5 base_data=0000` |
 | `host send sync` | `host send sync` |
 | `host expect no reply to lp <hh> [data <hex>]` | `host expect no reply to lp 74 data FF000000` |
+| `host expect no reply to lp 7F data clock+<n>d` | `host expect no reply to lp 7F data clock+3d` |
+| `host expect busy reply to lp <hh> [data <hex>]` | `host expect busy reply to lp 8A data 0000000500` |
 | `host expect answer to lp <hh> [data <hex>]` | `host expect answer to lp 80 data 00010000010000` |
 | `host broadcast lp 80\|86 data <hex>\|with <field>=<value> ... every <d>` | `host broadcast lp 80 with progressive_group=1 level=1 amount=500 every 1s` |
 | `host broadcast stop` | `host broadcast stop` |
@@ -2958,7 +3264,15 @@ before `host forget exceptions`: if the link is not up, the step fails with
 yourself. Do not write the address, the command or the CRC: the CRC is added by SasWorkbench.
 
 `with` requires a layout with request fields, and calculates the `length` field itself. The values
-are decimal, `$hex`, `0x` or library names.
+are decimal, `$hex`, `0x` or library names. A field of raw bytes, such as `base_data`, is written in
+hexadecimal. A value written `saved.<name>` is the one that `host remember field` kept earlier in
+the test (see "Fields"); it is filled in when the step runs. A name not remembered earlier is a
+loading error, and a value that was never taken leaves the step skipped, not sent. The forms
+`without wakeup` and `with bad crc` do not take `saved.`.
+
+`data clock+<n>d` is written only for long poll `$7F`: it sends today plus `<n>` days, from 0 to
+999, at 12:00:00. The cases that set the clock use it, and the host puts the real time back when the
+test ends (section "On a board" in the chapter "Running the suites").
 
 `host send lp` is already an assertion: it passes only with the outcome `Answered` or
 `Acknowledged`. Every other outcome makes it fail, including `Rejected`, `Silent`,
@@ -2979,6 +3293,16 @@ accepts no answer. A long poll draws an exception only as a real-time event, so
 
 `without wakeup` sends the long poll with no wakeup bit on its address byte, which the machine must
 ignore. Its capability is `host.poll_without_wakeup`, which every environment offers.
+
+`with bad crc` sends the long poll with a wrong CRC. The step passes if the machine stays silent or
+refuses the poll, and fails if it answers. It is written only for a long poll that carries a CRC,
+and without `to` or `when`; otherwise the script does not load. Its capability is `host.bad_crc`,
+which every environment offers.
+
+`host expect busy reply` sends the long poll and passes only if the machine answers busy: its address
+followed by `00`, which says that it received the command but could not serve it at that moment.
+The poll's own reply, an acknowledgement, a refusal or silence make it fail. Its capability is
+`host.busy_reply`, which every environment offers.
 
 `host expect answer to lp` passes on a reply, an acknowledgement or a refusal, and fails only on
 silence.
@@ -3072,7 +3396,10 @@ larger. Its capability is `host.timing`, which every environment offers.
 
 `host expect chirp` listens, in a sequence, for the machine's loop-break chirp: its own address,
 sent while nobody polls it. `host expect no chirp` passes if none is heard for the whole time. Their
-capability is `host.chirp`, which every environment offers.
+capability is `host.chirp`, which every environment offers except a serial link: a serial port does
+not see the wakeup bit on received bytes, so on serial a test that requires `host.chirp` is skipped
+before it starts, with the reason `host.chirp: this link does not report the wakeup bit on received
+bytes, so a chirp cannot be told from its address byte sent as data`.
 
 `host expect rom signature` waits for the ROM signature asked with long poll `$21`, on whichever
 poll it arrives.
@@ -3179,6 +3506,24 @@ next assertion fails: always write the corresponding `requires`.
 | `egm aft register` | `stimulus.aft_registration` | `egm aft register` |
 | `egm component change` | `stimulus.component_change` | `egm component change` |
 | `egm menu attendant\|operator enter\|leave` | `machine.audit_menu` | `egm menu attendant enter` |
+| `egm coin insert <n>` | `stimulus.coin` | `egm coin insert 5` |
+| `egm coin fault <kind>` | `stimulus.coin` | `egm coin fault lockout` |
+| `egm hopper fault <kind>` | `stimulus.hopper_fault` | `egm hopper fault runaway` |
+| `egm reel fault <kind>` | `stimulus.reel` | `egm reel fault tilt` |
+| `egm hopper level <coins>` | `stimulus.hopper` | `egm hopper level 1000` |
+| `egm set hopper limit <cents>` | `stimulus.hopper` | `egm set hopper limit 1000` |
+| `egm set win payout hopper\|credits` | `stimulus.hopper` | `egm set win payout hopper` |
+| `egm cashbox removed\|installed` | `stimulus.cashbox` | `egm cashbox removed` |
+| `egm handpay cancel` | `stimulus.handpay.cancel` | `egm handpay cancel` |
+| `egm handpay reset credits` | `stimulus.handpay.credit_reset` | `egm handpay reset credits` |
+| `egm poker hold\|release <1-5>`, `egm poker draw` | `stimulus.poker` | `egm poker hold 1` |
+| `egm tilt on\|off` | `stimulus.tilt` | `egm tilt on` |
+| `egm out of service on\|off` | `machine.out_of_service` | `egm out of service on` |
+| `egm battery low\|replaced` | `stimulus.battery` | `egm battery low` |
+| `egm period meters clear` | `stimulus.period_meter_clear` | `egm period meters clear` |
+| `egm set restricted tickets on\|off` | `stimulus.restricted_tickets` | `egm set restricted tickets on` |
+| `egm game recall <index>` | `stimulus.game_recall` | `egm game recall 0` |
+| `egm press bet` | `stimulus.bet_button` | `egm press bet` |
 
 The path of `egm ticket insert <file>` is relative to the current folder, not to the script's
 folder.
@@ -3186,10 +3531,15 @@ folder.
 The kind of `egm memory fault` names the exception the fault should raise: `cmos-recovered` ($31),
 `cmos-lost` ($32), `cmos-bad-device` ($33), `eeprom-data` ($34), `eeprom-bad-device` ($35),
 `eprom-changed` ($36), `eprom-bad-checksum` ($37), `partitioned-eprom-changed` ($38),
-`partitioned-eprom-bad-checksum` ($39). `clear` asks the operator to clear the fault ($3A). The `manual` stimulus
-offers every kind. The `software` stimulus offers a power cycle and the kinds that its
-platform reports: `cmos-lost`, `eprom-changed` and `clear`. The other kinds each have a capability of
-their own, such as `machine.memory_fault.eeprom`, that only `manual` offers.
+`partitioned-eprom-bad-checksum` ($39). `clear` asks the operator to clear the fault ($3A).
+`at-start-up` is memory found invalid while the machine starts: it raises no exception, because the
+machine comes up at address 0, silent until the operator sets a poll address; its capability is
+`machine.memory_fault.at_start_up`. The `manual` stimulus offers every kind. The `software`
+stimulus offers a power cycle and the kinds that its platform reports: `cmos-lost`,
+`eprom-changed`, `clear` and `at-start-up`. The other kinds each have a capability of their own,
+such as `machine.memory_fault.eeprom`, that `manual` offers, and the software machine too when the
+test declares `machine memory faults on`. With `qpm` and `--egm-exe`, `egm power cycle`
+stops the demo and starts it again from the same file.
 
 `egm nvram clear` clears the machine's memory, as `egm memory fault clear` does, and the attendant
 sets the poll address again. `egm power cycle without sync` leaves a machine in a sequence as it
@@ -3199,7 +3549,32 @@ The kinds of `egm note fault` are `cashbox_full`, `jam`, `failure`, `reversed`, 
 `counterfeit`; those of `egm printer fault` are `disconnected`, `jam`, `failure`, `paper_out`,
 `paper_low` and `ribbon`. `cleared` clears every fault on the device. `reversed` and `ribbon`
 require their own capabilities, `stimulus.note_fault.reversed` and `stimulus.printer_fault.ribbon`,
-which only `manual` offers.
+which only `manual` offers. With `qpm` only `egm note fault jam` and `egm note fault cleared` are
+carried; clearing the jam also turns the reset keyswitch.
+
+The kinds of `egm coin fault` are `tilt`, `reversed`, `lockout` and `diverter`; those of
+`egm hopper fault` are `empty`, `flooded_optics`, `reverse_coin`, `coin_too_short`, `jam`,
+`runaway`, `disconnected`, `full` and `low`; those of `egm reel fault` are `tilt`, `reel_1` to
+`reel_5` and `disconnected`. `cleared` clears every fault on the device here too.
+
+`egm hopper level` fills or empties the hopper to that number of coins. `egm set hopper limit` sets
+the most that a cash out may pay from the hopper before it becomes a hand pay, and
+`egm set win payout` chooses whether game wins are paid from the hopper or to the credit meter.
+`egm handpay cancel` is the player cancelling a cash out that waits for an attendant, and
+`egm handpay reset credits` the attendant turning the credit-meter key on a jackpot hand pay.
+
+`egm tilt on` makes a fault that the machine has no other code for, reported as the general tilt.
+`egm out of service` is the attendant's out of service setting, and `egm battery low` a backup
+battery found low when the machine starts. `egm period meters clear` clears the period meters and
+leaves the lifetime meters alone. `egm set restricted tickets` allows or forbids restricted cash-out
+tickets in the operator's settings.
+
+`egm game recall <index>` opens the game recall screen on a past game, `0` being the last game
+played. `egm press bet` presses the bet-one button once. `egm poker hold` and `egm poker release`
+name a card by its place, 1 to 5 from the left, and `egm poker draw` draws.
+
+With `qpm`, `egm press bet` is refused: the demo's bet buttons choose a multiplier and commit nothing
+until play is pressed.
 
 `egm game start` opens a game and `egm game end` closes it; `egm press collect lasting` holds a cash
 out open for that time. `egm set address 00` leaves the machine without a link. After
@@ -3243,6 +3618,17 @@ These statements describe the machine that the test assumes. They do not act on 
 | `machine multiplied jackpot on` | `machine multiplied jackpot on` |
 | `machine handpay legacy` | `machine handpay legacy` |
 | `machine handpay validation on` | `machine handpay validation on` |
+| `machine handpay receipts on` | `machine handpay receipts on` |
+| `machine coin acceptor on\|external` | `machine coin acceptor on` |
+| `machine hopper on` | `machine hopper on` |
+| `machine reels on` | `machine reels on` |
+| `machine partial pay on` | `machine partial pay on` |
+| `machine bet button on` | `machine bet button on` |
+| `machine tournament on` | `machine tournament on` |
+| `machine poker on` | `machine poker on` |
+| `machine memory faults on` | `machine memory faults on` |
+| `machine period meters on` | `machine period meters on` |
+| `machine credit key on` | `machine credit key on` |
 
 `machine accounting denomination` adds the requirement `egm.accounting_denomination == <N>c`. On
 the software machine it builds the machine in that unit. `machine player denominations` requires
@@ -3258,6 +3644,36 @@ which only a software machine built that way offers. `machine component authenti
 `machine.legacy_handpay` and `machine.handpay_validation`, which no poll can report, so only the
 software machine offers them. There is no `off` form: a machine without these functions is the
 default.
+
+The declarations added in 0.4.0 describe the machine's hardware, which no poll can report. The
+software machine is built with what the test declares; with `manual` a person at a cabinet that has
+it stands in; any other machine skips the test. Each declaration requires a capability:
+
+| Declaration | Requires | Offered by |
+| --- | --- | --- |
+| `machine coin acceptor on` | `machine.coin_acceptor` | `software`, `manual` |
+| `machine coin acceptor external` | `machine.coin_acceptor`, `machine.external_coin_acceptor` | `software`, `manual` |
+| `machine hopper on` | `machine.hopper` | `software`, `manual` |
+| `machine reels on` | `machine.physical_reels` | `software`, `manual` |
+| `machine partial pay on` | `machine.partial_pay` and `machine.hopper` | `software`, `manual` |
+| `machine bet button on` | `machine.bet_button` | `software`, `manual` |
+| `machine tournament on` | `machine.tournament` | `software`, `manual` |
+| `machine poker on` | `machine.poker` | `software`, `manual` |
+| `machine period meters on` | `machine.period_meters` | `software`, `manual` |
+| `machine credit key on` | `machine.handpay_credit_key` | `software`, `manual` |
+| `machine handpay receipts on` | `machine.handpay_receipts` | `software` |
+| `machine memory faults on` | nothing | builds the software machine with memory devices that report every memory fault kind |
+
+An external coin acceptor sends its coins to no hopper. Partial pay means that the hopper pays part
+of a hand pay before the attendant pays the rest, so `machine partial pay on` already declares the
+hopper: a `machine hopper on` written after it is a loading error, `this case already declares that`. With a bet button
+the player commits credits one at a time, up to a bet of five. A machine with tournaments plays the
+host's tournament sessions and keeps their four meters. With poker the machine's game is draw poker.
+With receipts the machine prints a hand pay receipt when the host asks for one. The software
+machine built with a device also offers its stimuli, such as `stimulus.coin` with a coin acceptor.
+
+Each of these declarations can be written once per test: a second one is a loading error,
+`this case already declares that`.
 
 The categories of `owns` are `general_control`, `aft`, `progressive`, `legacy_bonus`, `validation`,
 `component_authentication` and `information`. `address 00` indicates a channel with no address.
@@ -3331,11 +3747,15 @@ capability, with a reason in one of the forms described in "Skips and their reas
 | `channel.1` | channel 1; the other channels are not offered by the basic environment |
 | `host.poll_sequence` | the host can put an exact sequence of polls on the line |
 | `host.validation_sequence` | the host can carry a system validation exchange |
-| `host.chirp` | the host can listen for the loop-break chirp in a sequence |
+| `host.chirp` | the host can listen for the loop-break chirp in a sequence; not on a serial link, where the tests that require it are skipped with the reason |
 | `host.timing` | the host can time the repeat of an exception |
 | `host.poll_without_wakeup` | the host can send a long poll without the wakeup bit |
+| `host.bad_crc` | the host can send a long poll with a wrong CRC |
+| `host.busy_reply` | the host can tell the busy reply from an answer |
 | `host.progressive_broadcast` | the host can keep a progressive broadcast going |
 | `host.compare_replies`, `host.meter_arithmetic` | the host can remember reply values and compare later replies with them, with sums and differences |
+| `host.game_meter_delta` | the host can add up each game's meter movements and compare them with the machine's |
+| `host.length_prefixed_silence` | the host can assert silence on a long poll that carries its own length, once that length matches its data |
 | `decoder.lp<hh>` | the build decodes the reply to long poll `<hh>`, for example `decoder.lpA0` |
 | `decoder.event<hh>` | the build decodes the content of exception `<hh>`, for example `decoder.event4F` |
 
@@ -3344,7 +3764,7 @@ capability, with a reason in one of the forms described in "Skips and their reas
 | Capability | When |
 | --- | --- |
 | `transport.<type>` | the link in use in the run |
-| `printer.wallet` | the folder `C:\ProgramData\qpm_simulator\wallet`, where the simulated printer places the tickets, exists or can be created; the run creates it if it is missing |
+| `printer.wallet` | the folder where the run reads the printed tickets exists or can be created; the run creates it if it is missing. It is `C:\ProgramData\qpm_simulator\wallet`, where the simulated printer places the tickets, or, for a `sasctl run` with `--stimulus software`, a temporary folder of the run |
 | `stimulus.real_time_events` | with `--real-time-events`, or with the `software` stimulus |
 | `channel.<n>` | on the software machine, for the channels that the test declares |
 
@@ -3353,9 +3773,9 @@ capability, with a reason in one of the forms described in "Skips and their reas
 | Stimulus | Capabilities |
 | --- | --- |
 | `none` | `stimulus` = `none` |
-| `manual` | `stimulus.bill`, `stimulus.ticket`, `stimulus.play`, `stimulus.settle`, `stimulus.door.slot`, `.main`, `stimulus.button.collect`, `.service`, `stimulus.handpay`, `.jackpot`, `.reset`, `stimulus.note_fault`, `.reversed`, `stimulus.printer_fault`, `.ribbon`, `stimulus.game_in_progress`, `stimulus.cashout_in_progress`, `stimulus.jackpot_limit`, `stimulus.credit_limit`, `stimulus.progressive`, `stimulus.legacy_bonus`, `stimulus.aft_registration`, `stimulus.aft_bonus`, `stimulus.aft_configuration`, `stimulus.select_game`, `stimulus.select_denomination`, `stimulus.component_change`, `stimulus.bet_button`, `machine.power_cycle`, `machine.memory_fault` and each of its kinds (`.cmos_recovered`, `.cmos_bad_device`, `.eeprom`, `.eprom_checksum`, `.partitioned_eprom`), `machine.nvram_clear`, `machine.address_configuration`, `machine.enable_games`, `machine.audit_menu`, `machine.audit_screens`, `machine.rom_signature`, `machine.player_input_state` |
-| `software` | `stimulus.bill`, `stimulus.ticket`, `stimulus.play`, `stimulus.settle`, `stimulus.button.collect`, `.service`, `stimulus.door.slot`, `.main`, `.card_cage`, `.logic`, `.cashbox`, `.stacker`, `.drop`, `.belly`, `stimulus.handpay`, `.jackpot`, `.reset`, `stimulus.real_time_events`, `stimulus.accounting_denomination`, `stimulus.note_fault`, `stimulus.printer_fault`, `stimulus.game_in_progress`, `stimulus.cashout_in_progress`, `stimulus.jackpot_limit`, `stimulus.credit_limit`, `stimulus.progressive`, `stimulus.legacy_bonus`, `stimulus.aft_registration`, `stimulus.aft_bonus`, `stimulus.aft_configuration`, `stimulus.asset_number`, `stimulus.select_game`, `stimulus.select_denomination`, `stimulus.component_change`, `machine.accounting_denomination`, `machine.power_cycle`, `machine.memory_fault`, `machine.nvram_clear`, `machine.address_configuration`, `machine.enable_games`, `machine.audit_menu`, `machine.rom_signature`, `machine.aft_operator_registration`, `machine.buffer_depth` (31), `machine.configuration_options`, `machine.credit_limit`, `machine.jackpot_limit`, `machine.restricted_credits`; and, when the test declares them, `machine.progressives`, `machine.legacy_handpay`, `machine.handpay_queue` and `machine.handpay_validation` |
-| `qpm` | always `stimulus.settle`, `stimulus.bill` and `stimulus.bill.<cents>`; `stimulus.ticket` if the ticket reader folder can be created; the doors and buttons that the demo declares in its resources; `stimulus.handpay` if it declares a cashout button and `stimulus.handpay.reset` if it declares a reset keyswitch, both with the value `printer_withdrawn`; never `stimulus.play` or `stimulus.handpay.jackpot` |
+| `manual` | `stimulus.bill`, `stimulus.ticket`, `stimulus.play`, `stimulus.settle`, `stimulus.door.slot`, `.main`, `stimulus.button.collect`, `.service`, `stimulus.handpay`, `.jackpot`, `.reset`, `stimulus.note_fault`, `.reversed`, `stimulus.printer_fault`, `.ribbon`, `stimulus.game_in_progress`, `stimulus.cashout_in_progress`, `stimulus.jackpot_limit`, `stimulus.credit_limit`, `stimulus.progressive`, `stimulus.legacy_bonus`, `stimulus.aft_registration`, `stimulus.aft_bonus`, `stimulus.aft_configuration`, `stimulus.select_game`, `stimulus.select_denomination`, `stimulus.component_change`, `stimulus.bet_button`, `machine.power_cycle`, `machine.memory_fault` and each of its kinds (`.cmos_recovered`, `.cmos_bad_device`, `.eeprom`, `.eprom_checksum`, `.partitioned_eprom`), `machine.nvram_clear`, `machine.address_configuration`, `machine.enable_games`, `machine.audit_menu`, `machine.audit_screens`, `machine.rom_signature`, `machine.player_input_state`; from 0.4.0 also `stimulus.coin`, `stimulus.hopper`, `stimulus.hopper_fault`, `stimulus.reel`, `stimulus.cashbox`, `stimulus.handpay.cancel`, `stimulus.handpay.credit_reset`, `stimulus.poker`, `stimulus.play.game`, `stimulus.game_recall`, `stimulus.tilt`, `stimulus.battery`, `stimulus.period_meter_clear`, `stimulus.restricted_tickets`, `machine.coin_acceptor`, `machine.external_coin_acceptor`, `machine.hopper`, `machine.physical_reels`, `machine.partial_pay`, `machine.bet_button`, `machine.tournament`, `machine.poker`, `machine.remote_handpay_reset`, `machine.handpay_reset_to_credits`, `machine.game_recall`, `machine.game_busy`, `machine.general_tilt`, `machine.out_of_service`, `machine.memory_fault.at_start_up`, `machine.period_meters`, `machine.handpay_credit_key`, `machine.restricted_tickets` |
+| `software` | `stimulus.bill`, `stimulus.ticket`, `stimulus.play`, `stimulus.settle`, `stimulus.button.collect`, `.service`, `stimulus.door.slot`, `.main`, `.card_cage`, `.logic`, `.cashbox`, `.stacker`, `.drop`, `.belly`, `stimulus.handpay`, `.jackpot`, `.reset`, `stimulus.real_time_events`, `stimulus.accounting_denomination`, `stimulus.note_fault`, `stimulus.printer_fault`, `stimulus.game_in_progress`, `stimulus.cashout_in_progress`, `stimulus.jackpot_limit`, `stimulus.credit_limit`, `stimulus.progressive`, `stimulus.legacy_bonus`, `stimulus.aft_registration`, `stimulus.aft_bonus`, `stimulus.aft_configuration`, `stimulus.asset_number`, `stimulus.select_game`, `stimulus.select_denomination`, `stimulus.component_change`, `machine.accounting_denomination`, `machine.power_cycle`, `machine.memory_fault`, `machine.nvram_clear`, `machine.address_configuration`, `machine.enable_games`, `machine.audit_menu`, `machine.rom_signature`, `machine.aft_operator_registration`, `machine.buffer_depth` (31), `machine.configuration_options`, `machine.credit_limit`, `machine.jackpot_limit`, `machine.restricted_credits`; from 0.4.0 also `stimulus.cashbox`, `stimulus.play.game`, `stimulus.game_recall`, `stimulus.tilt`, `stimulus.battery`, `stimulus.restricted_tickets`, `machine.remote_handpay_reset`, `machine.handpay_reset_to_credits`, `machine.game_recall`, `machine.game_busy`, `machine.general_tilt`, `machine.out_of_service`, `machine.memory_fault.at_start_up`, `machine.exception_queue_depth` (64), `machine.handpay_without_validation_id`, `machine.restricted_tickets`; `machine.handpay_queue` and `machine.handpay_queue_size` (16), unless the test declares `machine handpay legacy`, which offers `machine.legacy_handpay` instead; and, when the test declares them, `machine.progressives`, `machine.handpay_validation`, `machine.handpay_receipts`, the devices of the 0.4.0 declarations with their stimuli (Appendix B), with `machine bet button on` also `machine.player_input_state`, and with `machine memory faults on` every `machine.memory_fault.<kind>` |
+| `qpm` | always `stimulus.settle`, `stimulus.bill`, `stimulus.bill.<cents>` and `stimulus.note_fault`; `stimulus.ticket` if the ticket reader folder can be created; the doors and buttons that the demo declares in its resources; `stimulus.handpay` if it declares a cashout button and `stimulus.handpay.reset` if it declares a reset keyswitch, both with the value `printer_withdrawn`; `machine.audit_menu` if it declares an audit keyswitch; `stimulus.progressive` if it declares a play button; with `--egm-exe`, `machine.power_cycle`, `stimulus.aft_registration` and `machine.aft_operator_registration`; with `--egm-bet-credits`, a play button and bet buttons, `stimulus.play` and `stimulus.game_in_progress`, and `stimulus.select_game` if it also declares a game menu button; with a running scripted-outcomes build, `stimulus.scripted_outcomes` and `machine.build` with the value `scripted outcomes (dev build)`; never `stimulus.handpay.jackpot` |
 
 The value of the `stimulus` capability is the name of the stimulus in use, so a test can write
 `requires stimulus == none`.
@@ -3380,26 +3800,26 @@ skipped with a sentence such as
 | `machine.multiple_denominations` | long poll `$B2` | present when the machine offers more than one denomination |
 | `machine.cashout_limit` | long poll `$A4` | present when the machine reports a cash-out limit |
 
-**Capabilities skipped on 29/10, and in 0.3.0**
+**Capabilities skipped on 29/10, and in 0.4.0**
 
 Any other key can be written, but no environment offers it, and the tests that require it are always
 skipped. These keys were among the most frequent skips in the tests of 29/10; the last column says
-which of them 0.3.0 offers:
+which of them 0.4.0 offers:
 
-| Capability | Tests skipped in the validation suite on 29/10 | In 0.3.0 |
+| Capability | Tests skipped in the validation suite on 29/10 | In 0.4.0 |
 | --- | --- | --- |
 | `stimulus.handpay` | 21 | offered by `manual`, `software` and, with a cashout button, `qpm` |
 | `host.validation_sequence` | 10 | offered by every environment |
-| `machine.power_cycle` | 9 | offered by `manual` and `software` |
+| `machine.power_cycle` | 9 | offered by `manual`, `software` and, with `--egm-exe`, `qpm` |
 | `machine.memory_fault` | 7 | offered by `manual` and `software` |
 | `stimulus.service_button` | 6 | the tests now require `stimulus.button.service`, offered by `manual`, `software`, and by `qpm` if the demo declares a service button |
-| `stimulus.note_fault` | 6 | offered by `manual` and `software` |
-| `host.chirp` | 5 | offered by every environment |
+| `stimulus.note_fault` | 6 | offered by `manual`, `software` and `qpm`, which carries only the jam |
+| `host.chirp` | 5 | offered by every environment except a serial link |
 | `stimulus.printer_fault` | 5 | offered by `manual` and `software` |
 | `machine.restricted_credits` | 5 | offered by `software` |
 
 The counts come from the run of the `egm-test-scripts-v1.00` suite with 0.2.0 and
-`--stimulus none`. They have not been measured again with 0.3.0.
+`--stimulus none`. They have not been measured again since.
 
 %%PAGEBREAK
 
@@ -3415,7 +3835,8 @@ The counts come from the run of the `egm-test-scripts-v1.00` suite with 0.2.0 an
 | ERROR | something went wrong inside the step; the test stops |
 
 These are assertions: `host send lp`, `host send gp draws`, `host send sync`, `host expect no reply`,
-`host expect exception`, `host expect meter`, `host expect field` and `host expect link`.
+`host expect exception`, `host expect meter`, `host expect field` and `host expect link`; from 0.4.0
+also `host send lp ... with bad crc` and `host expect busy reply`.
 
 These are not assertions: `note`, `host connect`, the waits, the polling modes,
 `host forget exceptions`, the stimuli, the changes of channel or machine and `egm expect ticket`.
@@ -3447,10 +3868,14 @@ ERROR otherwise.
 1. no test: SKIP;
 2. at least one test in error: ERROR;
 3. otherwise, at least one test failed: FAIL;
-4. otherwise, no test passed: SKIP;
+4. otherwise, no test passed, or the run was stopped: SKIP;
 5. otherwise: PASS.
 
 The `@finding` tag changes only the wording of the summary, not the outcome or the exit code.
+
+A stopped run lists the tests it did not reach as SKIP, with the reason
+`the run was stopped before this test`. The test that was running has its next step skipped with
+the reason `the run was cancelled`, or its wait skipped with `the run was stopped during this wait`.
 
 **Exit codes**
 
@@ -3460,8 +3885,11 @@ The `@finding` tag changes only the wording of the summary, not the outcome or t
 | 1 | FAIL | at least one test failed |
 | 2 | ERROR, or no run | the program could not do what was asked |
 | 3 | SKIP | nothing was tested: every test was skipped |
+| 130 | SKIP, stopped | the run was stopped before it finished, and found nothing wrong until then |
 
-Code 2 also appears for an error in the command line or in a script. An option that the command does
+Code 2 also appears for an error in the command line or in a script, and when `run.jsonl` could not
+be written to the end. A stopped run in which a test failed or ended in error before the stop exits
+with 1 or 2, not 130. An option that the command does
 not read changes the code to 2 only for a command that would have exited with 0: a run with failures
 stays at 1, and a run that was all skipped stays at 3. Code 3 also appears when no test matches the
 tags.
@@ -3505,7 +3933,8 @@ one extension per format. The format names have some synonyms: `xml` for `junit`
 
 A single page, with no external files, that follows the browser's light or dark theme. It contains:
 
-- the outcome of the run, the summary and the start time;
+- the outcome of the run, the summary and the start time; for a stopped run, the line
+  `Stopped at <date and time>, before the run finished.`;
 - `What this run was carried over`: the provenance line, with the link, its value, the stimulus, the
   channels and the caveat;
 - `Tests`: one panel per test, with outcome, name, number of assertions, duration, file and line,
@@ -3522,11 +3951,13 @@ The XML format that build servers read. Each script file is a `testsuite`, and e
 `stimulus`, `channels`, `channelsRead` and `caveat`. The steps of each test are in `system-out`.
 
 A skipped test is written as `skipped`, with its reason, and never as passed. A build server shows
-the two differently.
+the two differently. A stopped run carries the `interrupted` attribute on `testsuites`, with the time
+it was stopped.
 
 **md: run.md**
 
-A summary in Markdown, to paste into a note. It contains the outcome, a provenance table (`Link`,
+A summary in Markdown, to paste into a note. It contains the outcome, for a stopped run the line
+`Stopped at <date and time>, before the run finished.`, a provenance table (`Link`,
 `Weight`, `Stimulus`, `Channels`, `Polling`, `Caveat`), a table of the tests, the section
 `What did not pass` with the failed or skipped steps of each test, and the capabilities of the
 environment.
@@ -3537,10 +3968,13 @@ The complete log, one JSON object per line, with the four types `run`, `test`, `
 described in the chapter "Reading a recorded run". It is the source of every other report and of the
 commands `explain`, `find`, `replay`, `record`, `transactions` and `log`.
 
+From 0.4.0 it is written as the run goes (see "The record of a run that was killed").
+
 Always ask for this format for a run that you want to keep.
 
 **extended: run.log**
 
-The explained log, the same text that `sasctl explain` prints: the header, then for each test
+The explained log, the same text that `sasctl explain` prints: the header, with an `interrupted`
+line for a stopped run, then for each test
 `WHAT THIS CASE IS`, `WHAT THE SCRIPT DID`, `WHAT CROSSED THE WIRE` and the counts. It is a reading
 of `run.jsonl`, not a second recording, so it can also be obtained after the run.
