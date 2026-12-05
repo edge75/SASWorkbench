@@ -379,6 +379,11 @@ None.
 - Word and PDF V1.4 are not rebuilt yet.
 - "Take release 0.3.0" holds only once the merge publishes v0.3.0.
 
+## Confirmed (26/11/2026)
+
+- Word and PDF V1.4 rebuilt with every history row: EN 84 pages, IT 85; no denylist hit.
+- v0.3.0 was published on 26/11/2026 at 10:42 UTC, and both PDFs were added to it (VERIFIED_LINK).
+
 # Guide 1.5 (04/12/2026)
 
 ## Decisions
@@ -398,3 +403,9 @@ None.
 
 - Word and PDF V1.5 are not rebuilt yet.
 - "Take release 0.4.0" holds only once the merge publishes v0.4.0.
+
+## Confirmed (05/12/2026)
+
+- Word and PDF V1.5 rebuilt from main on the same template, with every history row from 1.0 to 1.5: 94 pages each. All five figures are present; no Markdown is left, no text runs past the margin, and the denylist scan finds nothing.
+- v0.4.0 was published on 05/12/2026 at 09:13 UTC with both packages, `SHA256SUMS` and both PDFs, and GitHub marks it Latest (VERIFIED_LINK).
+- The Windows package matches its checksum, and its `sasctl --version` prints `0.4.0` (VERIFIED_RUNTIME). "Take release 0.4.0" holds.
