@@ -395,6 +395,93 @@ public class PollEngineTests
     }
 
     /// <summary>
+    /// A reply that came past the window is named in the log as the late answer to the poll it
+    /// belongs to, with how late it was, and still counts as answered: the machine acted on the poll
+    /// whether or not the host was still waiting. A software run that failed on a busy laptop used
+    /// to show only a silence and a discard, which read like a protocol fault.
+    /// </summary>
+    /// <remarks>Staged the same way as the test above, so it does not depend on scheduling.</remarks>
+    [Fact]
+    public void A_late_reply_is_named_with_its_poll_and_still_reported_as_answered()
+    {
+        using var bus = new LoopbackBus();
+        using var machine = new ScriptedMachine(bus.Egm, Address);
+        machine.Silent.Add(0x1F);
+        machine.Replies[0x2F] = [0x11, 0x22];
+        machine.Start();
+
+        using var engine = new PollEngine(bus.Host, SpacedOutOptions());
+        var answered = new List<(SasAddress Machine, byte Command, string? Detail)>();
+        engine.LongPollAnswered += (from, result) =>
+        {
+            lock (answered)
+                answered.Add((from, result.Command, result.Detail));
+        };
+        engine.Start();
+        Assert.True(WaitUntil(() => engine.State == LinkState.Up, 10000));
+
+        Assert.Equal(LongPollOutcome.Silent, engine.Execute(0x1F, [], LongEnoughToBeReached).Outcome);
+        PutOnTheLine(bus, AnswerTo(0x1F));
+        Assert.Equal(LongPollOutcome.Answered, engine.Execute(0x2F, [], LongEnoughToBeReached).Outcome);
+
+        string wire = string.Join('\n', engine.WireLog.Snapshot());
+        Assert.Contains("reply to long poll $1F", wire, StringComparison.Ordinal);
+        Assert.Contains("answered late", wire, StringComparison.Ordinal);
+        lock (answered)
+        {
+            Assert.Contains(answered, heard => heard.Command == 0x1F && heard.Machine == Address
+                                               && heard.Detail is not null);
+            Assert.Contains(answered, heard => heard.Command == 0x2F && heard.Detail is null);
+        }
+    }
+
+    /// <summary>
+    /// A late reply with more bytes glued after it is still reported, cut where its check sequence
+    /// holds; one whose check sequence never holds is only named in the log. A late hand pay read
+    /// lost this way is exactly the one settle would then not see.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_late_reply_glued_to_more_bytes_is_reported_only_when_its_check_sequence_holds(bool intact)
+    {
+        using var bus = new LoopbackBus();
+        using var machine = new ScriptedMachine(bus.Egm, Address);
+        machine.Silent.Add(0x1F);
+        machine.Replies[0x2F] = [0x11, 0x22];
+        machine.Start();
+
+        using var engine = new PollEngine(bus.Host, SpacedOutOptions());
+        var answered = new List<byte[]>();
+        engine.LongPollAnswered += (_, result) =>
+        {
+            lock (answered)
+            {
+                if (result.Command == 0x1F)
+                    answered.Add(result.Frame);
+            }
+        };
+        engine.Start();
+        Assert.True(WaitUntil(() => engine.State == LinkState.Up, 10000));
+
+        Assert.Equal(LongPollOutcome.Silent, engine.Execute(0x1F, [], LongEnoughToBeReached).Outcome);
+        byte[] late = AnswerTo(0x1F);
+        if (!intact)
+            late[^1] ^= 0xFF;
+        PutOnTheLine(bus, [.. late, 0x55]);
+        Assert.Equal(LongPollOutcome.Answered, engine.Execute(0x2F, [], LongEnoughToBeReached).Outcome);
+
+        Assert.Contains("answered late", string.Join('\n', engine.WireLog.Snapshot()), StringComparison.Ordinal);
+        lock (answered)
+        {
+            if (intact)
+                Assert.Equal<byte[]>([AnswerTo(0x1F)], answered);
+            else
+                Assert.Empty(answered);
+        }
+    }
+
+    /// <summary>
     /// Draining the line before a poll goes out cannot catch an answer that arrives after the
     /// drain, and a reply echoes the command it answers - so a reply echoing a different one is
     /// not this poll's answer, whatever else is true of it. Without that rule the drain is the
@@ -1201,6 +1288,41 @@ public class PollEngineTests
     }
 
     /// <summary>Puts bytes on the line from the machine's end, with no poll having asked for them.</summary>
+    /// <summary>
+    /// Listening to a quiet line reads it on the caller's thread rather than the poll thread, so it
+    /// is raised to the poll thread's priority while it listens and put back after. On a busy laptop
+    /// a listener left lower than the software machine was starved for seconds, the machine's chirps
+    /// piled up unread, and five of them were then read as one message.
+    /// </summary>
+    [Fact]
+    public void Listening_runs_at_the_poll_priority_and_then_gives_the_callers_back()
+    {
+        using var bus = new LoopbackBus();
+        using var engine = new PollEngine(bus.Host, FastOptions());
+        engine.BeginSequence();
+        engine.Start();
+
+        ThreadPriority during = ThreadPriority.Lowest;
+        ThreadPriority after = ThreadPriority.Lowest;
+        var listener = new Thread(() =>
+        {
+            PutOnTheLine(bus, [0x01]);
+            engine.Listen(TimeSpan.FromSeconds(5), heard =>
+            {
+                during = Thread.CurrentThread.Priority;
+                return true;
+            });
+            after = Thread.CurrentThread.Priority;
+        })
+        { Priority = ThreadPriority.BelowNormal };
+
+        listener.Start();
+        Assert.True(listener.Join(TimeSpan.FromSeconds(10)));
+
+        Assert.Equal(PollEngine.PollPriority, during);
+        Assert.Equal(ThreadPriority.BelowNormal, after);
+    }
+
     private static void PutOnTheLine(LoopbackBus bus, byte[] frame)
     {
         SasSymbol[] symbols = frame.Select(SasSymbol.Data8).ToArray();

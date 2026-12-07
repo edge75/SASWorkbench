@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
+using SasWorkbench.Core.Polling;
 using SasWorkbench.Core.Protocol;
 using SasWorkbench.Core.Tickets;
 using SasWorkbench.Core.Transport;
@@ -393,6 +394,9 @@ public sealed partial class FakeEgm : IDisposable
         {
             IsBackground = true,
             Name = $"fake-egm-{link.Address}-ch{(int)link.Channel}",
+
+            // The host polls at this priority, so a busy laptop must not let it out-wait the machine it is timing.
+            Priority = PollEngine.PollPriority,
         };
         link.Thread.Start();
     }

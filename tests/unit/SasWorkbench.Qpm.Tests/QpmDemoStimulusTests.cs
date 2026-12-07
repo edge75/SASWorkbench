@@ -395,6 +395,20 @@ public class QpmDemoStimulusTests
         /// <summary>Every long poll asked, in order, with its data.</summary>
         public List<(byte Command, byte[] Data)> Asked { get; } = [];
 
+        /// <summary>What the run remembers of a hand pay read before and not reset, as the runner would report it.</summary>
+        public long? Remembered { get; set; }
+
+        /// <summary>How many times a settle said it had acted on that memory.</summary>
+        public int Forgotten { get; private set; }
+
+        public long? OpenHandpay => Remembered;
+
+        public void ForgetHandpay()
+        {
+            Forgotten++;
+            Remembered = null;
+        }
+
         public long Mark() => ++_sequence;
 
         public ExceptionReport? ExceptionAfter(byte code, long mark, TimeSpan within) =>
