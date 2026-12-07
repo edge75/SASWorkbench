@@ -12,6 +12,8 @@ public sealed partial class QpmStimulusBackend
     private const byte HandpayInformation = 0x1B;
     private const byte ExtendedValidationStatus = 0x7B;
     private const byte HandpayWasReset = 0x52;
+    private const byte RemoteHandpayReset = 0x94;
+    private const long NoHandpayToReset = 0x02;
     private const int PrinterIsCashoutDevice = 0x0001;
 
     /// <summary>How long the reset keyswitch may take to clear a hand pay, as the hand pay cases allow.</summary>
@@ -79,7 +81,8 @@ public sealed partial class QpmStimulusBackend
                  + $"amount {last.Number("ticket_amount")}");
     }
 
-    // $1B is read before the keyswitch, or a machine keeping the hand pay queue withholds $52 (SAS 7.8.1).
+    // $1B is read before the keyswitch, or a machine keeping the hand pay queue withholds $52 (SAS 7.8.1); that same
+    // queue answers a second $1B with zeros, so a hand pay an earlier case read is taken from what the run remembers.
     private void ResetOpenHandpay(IHostView host, List<string> done)
     {
         LongPollResult read = host.Ask(HandpayInformation, []);
@@ -90,29 +93,73 @@ public sealed partial class QpmStimulusBackend
         }
 
         long amount = Decode(HandpayInformation, read).Number("amount") ?? 0;
+        string seen = "read with $1B";
         if (amount == 0)
         {
-            done.Add("no hand pay waiting ($1B read zero)");
-            return;
+            if (host.OpenHandpay is not { } remembered)
+            {
+                done.Add("no hand pay waiting ($1B read zero)");
+                return;
+            }
+
+            amount = remembered;
+            seen = "read with $1B by an earlier case and no $52 heard since, though $1B now reads zero";
         }
 
-        EgmButton key = ResetKey(Machine.Profile) ?? throw new StimulusUnavailableException(
-            $"a hand pay of {amount} was left open by an earlier case, and the machine declares no reset keyswitch to "
-            + "clear it, so every cash-out in this case would be refused. It has: "
-            + string.Join(", ", Machine.Profile.ButtonNames));
+        // Acted on once whatever comes of it, so a hand pay that was cleared unheard does not end every later case.
+        try
+        {
+            ResetHandpay(host, amount, seen, done);
+        }
+        finally
+        {
+            host.ForgetHandpay();
+        }
+    }
 
+    // The keyswitch where the machine declares one, otherwise the host's remote reset.
+    private void ResetHandpay(IHostView host, long amount, string seen, List<string> done)
+    {
         // The general polls after the read acknowledge it, as the hand pay cases wait for.
         Thread.Sleep(TimeSpan.FromSeconds(1));
         long mark = host.Mark();
-        Machine.PressButton(key);
+        string how;
+        if (ResetKey(Machine.Profile) is { } key)
+        {
+            Machine.PressButton(key);
+            how = "reset with the keyswitch";
+        }
+        else
+        {
+            LongPollResult remote = host.Ask(RemoteHandpayReset, []);
+            long? code = remote.Succeeded ? Decode(RemoteHandpayReset, remote).Number("reset_code") : null;
+            if (code == NoHandpayToReset)
+            {
+                done.Add($"hand pay of {amount} {seen}: LP 94 says there is none to reset");
+                return;
+            }
+
+            if (code != 0)
+            {
+                throw new StimulusUnavailableException(
+                    $"a hand pay of {amount} was left open by an earlier case ({seen}); the machine declares no reset "
+                    + "keyswitch to clear it, and LP 94 did not clear it ("
+                    + (code is { } refused ? $"reset code {refused:X2}" : remote.Outcome.ToString())
+                    + "), so every cash-out in this case would be refused. It has: "
+                    + string.Join(", ", Machine.Profile.ButtonNames));
+            }
+
+            how = "reset with LP 94";
+        }
+
         if (host.ExceptionAfter(HandpayWasReset, mark, HandpayResetWithin) is null)
         {
             throw new StimulusUnavailableException(
-                $"a hand pay of {amount} was left open by an earlier case; it was read with $1B and the reset keyswitch "
-                + $"turned, but no $52 came within {HandpayResetWithin.TotalSeconds:F0}s, so the machine is still locked");
+                $"a hand pay of {amount} was left open by an earlier case ({seen}); it was {how}, "
+                + $"but no $52 came within {HandpayResetWithin.TotalSeconds:F0}s, so the machine is still locked");
         }
 
-        done.Add($"hand pay of {amount} left open: read with $1B, reset with the keyswitch, $52 heard");
+        done.Add($"hand pay of {amount} left open: {seen}, {how}, $52 heard");
     }
 
     // A case that ended between its hand pay and the reset leaves the printer withdrawn, and every later cash-out a hand pay.

@@ -148,6 +148,74 @@ public class QpmSettleTests
         Assert.Equal(string.Empty, log.ToString());
     }
 
+    [Fact]
+    public void AHandpayAnEarlierCaseReadIsResetEvenThoughItsSecondReadIsZero()
+    {
+        // The hand pay queue answers a $1B already read with zeros. Before the run remembered the first read, settle
+        // took the zero at its word, left the machine locked, and every money case after it failed.
+        using var rig = Rig.Start();
+        rig.Backend.SettleLog = null;
+        var host = Host(handpayCents: 0, validationNumber: 0, printerBit: true);
+        host.Remembered = 2500;
+        host.Heard.Add(0x52);
+        int before = rig.Egm.InputsSeen.Count;
+
+        rig.Backend.Apply(new SettleStep(SourceLocation.None), null, host);
+
+        Assert.Contains(rig.Egm.InputsSeen.Skip(before), inputs => (inputs & ResetLine) != 0);
+        Assert.Contains("hand pay of 2500 left open", rig.Backend.LastSettle[1], StringComparison.Ordinal);
+        Assert.Contains("by an earlier case", rig.Backend.LastSettle[1], StringComparison.Ordinal);
+        Assert.Equal(1, host.Forgotten);
+    }
+
+    [Fact]
+    public void ARememberedHandpayWhoseResetIsNotHeardEndsTheCaseOnceAndIsThenForgotten()
+    {
+        // A hand pay cleared while nobody was listening would otherwise end every later case in the run.
+        using var rig = Rig.Start();
+        rig.Backend.SettleLog = null;
+        var host = Host(handpayCents: 0, validationNumber: 0, printerBit: true);
+        host.Remembered = 2500;
+
+        StimulusUnavailableException refused = Assert.Throws<StimulusUnavailableException>(
+            () => rig.Backend.Apply(new SettleStep(SourceLocation.None), null, host));
+
+        Assert.Contains("no $52", refused.Reason, StringComparison.Ordinal);
+        Assert.Equal(1, host.Forgotten);
+        Assert.Null(host.OpenHandpay);
+    }
+
+    [Fact]
+    public void WithNoResetKeyswitchTheHandpayIsResetFromTheHostWithLp94()
+    {
+        using var rig = Rig.Start(resetKey: false);
+        rig.Backend.SettleLog = null;
+        var host = Host(handpayCents: 0, validationNumber: 0, printerBit: true);
+        host.Remembered = 2500;
+        host.Replies[0x94] = [0x00];
+        host.Heard.Add(0x52);
+
+        rig.Backend.Apply(new SettleStep(SourceLocation.None), null, host);
+
+        Assert.Contains(host.Asked, asked => asked.Command == 0x94);
+        Assert.Contains("reset with LP 94, $52 heard", rig.Backend.LastSettle[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenLp94SaysThereIsNoHandpayTheMemoryIsDroppedAndTheCaseGoesOn()
+    {
+        using var rig = Rig.Start(resetKey: false);
+        rig.Backend.SettleLog = null;
+        var host = Host(handpayCents: 0, validationNumber: 0, printerBit: true);
+        host.Remembered = 2500;
+        host.Replies[0x94] = [0x02];
+
+        rig.Backend.Apply(new SettleStep(SourceLocation.None), null, host);
+
+        Assert.Contains("none to reset", rig.Backend.LastSettle[1], StringComparison.Ordinal);
+        Assert.Equal(1, host.Forgotten);
+    }
+
     /// <summary>A host whose machine answers $1B, $4D and $7B as told; a null number leaves $4D unanswered.</summary>
     private static FakeHost Host(long handpayCents, long? validationNumber, bool printerBit)
     {

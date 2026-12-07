@@ -121,6 +121,9 @@ public sealed partial class ScriptRunner
     /// <summary>Steps a person did from one grouped prompt, with the skip reason when they did not.</summary>
     private readonly Dictionary<StimulusStep, string?> _doneInGroup = new(ReferenceEqualityComparer.Instance);
 
+    // Kept for the whole run, because a hand pay one case read and never reset is the next case's settle to clear.
+    private readonly OpenHandpays _openHandpays = new();
+
     // A refusal that ends the case, handed from the step to the loop that blocks what follows.
     private string? _endedByRefusal;
 
@@ -524,7 +527,9 @@ public sealed partial class ScriptRunner
             {
                 Log.Exception(report, clock, SasNames.ExceptionName(report.Code));
                 exceptions.Add(report);
+                _openHandpays.Heard(report);
             };
+            opened.LongPollAnswered += (machine, result) => _openHandpays.Answered(step.Channel, machine, result);
             opened.RomSignatureReported += report => exceptions.Signatures.Add(report);
 
             hosts.Add(step.Channel, opened, clock);
@@ -1538,7 +1543,7 @@ public sealed partial class ScriptRunner
                     && GroupStartingAt(test, step) is { Count: > 1 } group)
                     ApplyGroup(manual, group, machine);
                 else if (environment.Stimulus is IHostAwareStimulusBackend aware)
-                    aware.Apply(step, machine, new RunnerHostView(engine, machine, exceptions));
+                    aware.Apply(step, machine, new RunnerHostView(engine, machine, exceptions, _openHandpays));
                 else
                     environment.Stimulus.Apply(step, machine);
             }

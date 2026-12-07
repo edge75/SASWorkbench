@@ -6,7 +6,8 @@ namespace SasWorkbench.Core.Scripting;
 /// <summary>The host as a stimulus backend may read it.</summary>
 public sealed partial class ScriptRunner
 {
-    private sealed class RunnerHostView(PollEngine engine, SasAddress? machine, ReportedExceptions exceptions)
+    private sealed class RunnerHostView(
+        PollEngine engine, SasAddress? machine, ReportedExceptions exceptions, OpenHandpays handpays)
         : IHostView
     {
         /// <summary>How long a long poll waits for the host's own round to put a general poll after it.</summary>
@@ -45,6 +46,17 @@ public sealed partial class ScriptRunner
                 Thread.Sleep(10);
 
             return result;
+        }
+
+        // A host that names no machine is bound to one; on a round with several, none can be assumed.
+        private SasAddress? Machine => machine ?? (engine.Round.Count == 1 ? engine.Round[0] : null);
+
+        public long? OpenHandpay => Machine is { } one ? handpays.Of(engine.Channel, one) : null;
+
+        public void ForgetHandpay()
+        {
+            if (Machine is { } one)
+                handpays.Forget(engine.Channel, one);
         }
     }
 }

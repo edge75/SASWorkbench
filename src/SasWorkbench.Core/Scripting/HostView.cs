@@ -22,6 +22,14 @@ public interface IHostView
 
     /// <summary>Sends one long poll and returns what came back; a general poll is let through before the next one.</summary>
     LongPollResult Ask(byte command, byte[] data);
+
+    /// <summary>The amount of a hand pay this run read with $1B and has heard no $52 for since, or null.</summary>
+    long? OpenHandpay => null;
+
+    /// <summary>Forgets that hand pay once a settle has acted on it, so a stale one is not acted on twice.</summary>
+    void ForgetHandpay()
+    {
+    }
 }
 
 /// <summary>A backend that can say before a case starts which of its steps it would refuse.</summary>
