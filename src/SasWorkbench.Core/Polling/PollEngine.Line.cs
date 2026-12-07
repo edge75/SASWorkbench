@@ -29,6 +29,12 @@ public sealed partial class PollEngine
 
         var heard = new List<HeardMessage>();
         _executeGate.Wait();
+
+        // The caller's thread reads the line here, so it listens at the poll thread's priority or a busy machine glues the chirps together.
+        Thread listener = Thread.CurrentThread;
+        ThreadPriority before = listener.Priority;
+        if (before < PollPriority)
+            listener.Priority = PollPriority;
         try
         {
             _attributed = null;
@@ -58,6 +64,7 @@ public sealed partial class PollEngine
         }
         finally
         {
+            listener.Priority = before;
             _executeGate.Release();
         }
     }

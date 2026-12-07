@@ -31,6 +31,9 @@ public sealed partial class PollEngine : IDisposable
     /// <summary>The shortest message that carries a check sequence: address, command and the two check bytes.</summary>
     private const int ShortestCheckedMessage = 4;
 
+    /// <summary>The priority every thread that reads or answers the line runs at, so none of them out-waits another.</summary>
+    public const ThreadPriority PollPriority = ThreadPriority.AboveNormal;
+
     /// <summary>What a caller allows beyond one poll and its answer before saying the engine never reached it, sized for a saturated CI runner.</summary>
     private static readonly TimeSpan SchedulerMargin = TimeSpan.FromSeconds(5);
 
@@ -85,6 +88,9 @@ public sealed partial class PollEngine : IDisposable
     // would put another machine's traffic under its name, which is the one thing a floor log must
     // not do. Null means not known, and a reader must read it that way.
     private SasAddress? _attributed;
+
+    // The last long poll the machine left unanswered, so a reply to it that turns up late is named as one.
+    private (byte Command, SasAddress Machine, TimeSpan SentAt)? _unanswered;
 
     private int _next;
     private long _rounds;
@@ -184,6 +190,9 @@ public sealed partial class PollEngine : IDisposable
     /// <summary>Every non-zero exception a general poll returned.</summary>
     public event Action<ExceptionReport>? ExceptionReported;
 
+    /// <summary>Every long poll the machine answered with its reply, late ones included, with the machine it came from.</summary>
+    public event Action<SasAddress, LongPollResult>? LongPollAnswered;
+
     /// <summary>Raised for every ROM signature the machine sends, on whichever poll it arrives.</summary>
     public event Action<RomSignatureReport>? RomSignatureReported;
 
@@ -204,7 +213,7 @@ public sealed partial class PollEngine : IDisposable
         {
             IsBackground = true,
             Name = $"sas-poll-ch{(int)_options.Channel}",
-            Priority = ThreadPriority.AboveNormal,
+            Priority = PollPriority,
         };
         _thread.Start();
     }
@@ -1096,6 +1105,11 @@ public sealed partial class PollEngine : IDisposable
         else if (result.Outcome == LongPollOutcome.AnsweredWithRomSignature)
             ReportRomSignature(result.Frame, onLongPoll: true);
 
+        if (result.Outcome == LongPollOutcome.Answered)
+            LongPollAnswered?.Invoke(_polling, result);
+        else if (result.Outcome == LongPollOutcome.Silent)
+            _unanswered = (command, _polling, sentAt);
+
         lock (_submitGate)
         {
             // Whoever asked for this has already given up and may have asked for something else,
@@ -1372,7 +1386,39 @@ public sealed partial class PollEngine : IDisposable
         string asked = command == GeneralPoll ? "a general poll" : $"long poll ${command:X2}";
         RecordReceive(received, wakeup: false,
             $"discarded {received} symbol{(received == 1 ? string.Empty : "s")} - this cannot be "
-            + $"an answer to {asked}, so it answers some earlier one");
+            + $"an answer to {asked}, so it answers some earlier one"
+            + LateReply(_inbound.AsSpan(0, received)));
+    }
+
+    /// <summary>
+    /// Names the silent long poll a discarded message answers and how late it came, or returns nothing.
+    /// </summary>
+    /// <remarks>
+    /// A machine that answers past the response window has still acted on the poll - a hand pay read late is read - so a
+    /// whole reply with a good check sequence is reported as answered, and the slowness is in the log rather than guessed.
+    /// </remarks>
+    private string LateReply(ReadOnlySpan<byte> frame)
+    {
+        if (_unanswered is not { } silent || frame.Length <= 2
+            || frame[0] != silent.Machine.Value || frame[1] != silent.Command)
+            return string.Empty;
+
+        _unanswered = null;
+        TimeSpan late = _clock.Elapsed - silent.SentAt;
+
+        // The reply may have the next answer glued after it, so its end is the first point its check sequence holds.
+        for (int end = ShortestCheckedMessage; end <= frame.Length; end++)
+        {
+            if (!SasCrc.Verify(frame[..end]))
+                continue;
+
+            LongPollAnswered?.Invoke(silent.Machine, new LongPollResult(silent.Command, _options.Channel,
+                LongPollOutcome.Answered, frame[..end].ToArray(), late, "Answered after the host had stopped waiting."));
+            break;
+        }
+
+        return $"; it is the machine's reply to long poll ${silent.Command:X2}, "
+               + $"{late.TotalMilliseconds:F0} ms after that poll was sent, so the machine answered late";
     }
 
     /// <summary>
@@ -1398,8 +1444,17 @@ public sealed partial class PollEngine : IDisposable
         Interlocked.Add(ref _symbolsDiscarded, discarded);
 
         ReadOnlySpan<SasSymbol> kept = _discardScratch.AsSpan(0, Math.Min(discarded, _discardScratch.Length));
+        string late = string.Empty;
+        if (_unanswered is not null)
+        {
+            byte[] bytes = new byte[kept.Length];
+            for (int i = 0; i < kept.Length; i++)
+                bytes[i] = kept[i].Data;
+            late = LateReply(bytes);
+        }
+
         string note = $"discarded {discarded} symbol{(discarded == 1 ? string.Empty : "s")} "
-                      + "left on the line by an answer that came too late";
+                      + "left on the line by an answer that came too late" + late;
         WireLog.Record(WireDirection.Receive, _options.Channel, _attributed, kept, _clock.Elapsed, note);
         Wire?.Invoke(WireDirection.Receive, _options.Channel, _attributed, kept, _clock.Elapsed, note);
     }
