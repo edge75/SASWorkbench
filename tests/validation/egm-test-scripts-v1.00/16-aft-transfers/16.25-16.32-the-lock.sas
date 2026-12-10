@@ -15,10 +15,9 @@
 # locks at once whenever it is playable and no game is running, so a lock request answers $00
 # there, and $40 only during a game held open with 'egm game start'.
 #
-# Four cases carry @finding. 16.25's first lock is taken at once and its debit refused, 16.29's
-# second transfer is taken, 16.30's lock with no timeout is taken and released at once rather than
-# refused, and 16.32's transfer-from-the-machine condition stays offered on an empty machine; the
-# reasons are on each case.
+# Three cases carry @finding. 16.25's first lock is taken at once and its debit refused, 16.29's
+# second transfer is taken, and 16.30's lock with no timeout is taken and released at once rather
+# than refused; the reasons are on each case.
 
 # @finding: the first lock answers $00, not $40, because the platform answers locked at once on a
 # playable machine with no game running (QSP SasNetwork_AftTransfer.hpp:1119); and the debit transfer
@@ -203,6 +202,7 @@ test "16.29 a lock pending while a transfer is in progress" {
 # The library refuses a lock only for a transfer condition it does not offer (lp.cpp:6505); a zero
 # timeout is stored and the lock taken, so the answer is $00, and the zero-length lock timer then
 # fires at once on Windows (libsas_windows.cpp:857) but never on Linux (libsas_linux.cpp:315).
+# So the case passes on a Windows machine, as the demo did on 10/12/2026, and fails on Linux.
 test "16.30 a lock runs out" {
   tag @egm-test-scripts @chapter-16 @needs-a-person @finding @slow
   requires decoder.lp74, machine.aft
@@ -269,11 +269,11 @@ test "16.31 a second lock request starts the timeout again" {
   note "At the machine: unplayable for the whole of the second timeout, and playable once it has run out."
 }
 
-# The available transfers are the platform's to publish, and it offers transfer from the machine
-# whatever the credit meter holds (QSP AftAvailability.h, AftAvailableTransfersNow); the library
-# then grants a lock for that condition (lp.cpp:6505), so the last request leaves the lock in place.
+# With the credit meter empty the platform no longer offers transfer from the machine (QSP
+# AftAvailability.h:191), so the library refuses a lock for that condition alone (lp.cpp:6505).
+# Seen on the demo on QSP main and libsas 6.1.0.6 (10/12/2026); it was a finding before.
 test "16.32 a lock request naming a different condition" {
-  tag @egm-test-scripts @chapter-16 @needs-a-person @needs-stimulus @finding @slow
+  tag @egm-test-scripts @chapter-16 @needs-a-person @needs-stimulus @slow
   requires decoder.lp74, machine.aft, stimulus.bill, stimulus.button.collect, stimulus.settle
 
   host connect loopback address 01

@@ -63,8 +63,10 @@ test "16.63 an empty transfer to a ticket is refused" {
   note "Ask for a full transfer to a ticket with every amount zero and a receipt wanted. It is accepted as pending and $69 follows, but no ticket is printed, and the status read afterwards shows a failure, most likely $82 or $92."
 }
 
+# @finding: the transfer to the host with only a name gets $87, not $91, because the machine is empty and
+# the library refuses on availability before it reads the receipt data (lp.cpp:5338, as 16.73).
 test "16.64 what a receipt carries depends on what the host sent" {
-  tag @egm-test-scripts @chapter-16 @needs-a-person
+  tag @egm-test-scripts @chapter-16 @needs-a-person @finding
   requires decoder.lp72, machine.aft
   requires machine.aft_receipts, decoder.lp73, decoder.lp4C, printer.wallet
   requires stimulus.asset_number, stimulus.settle

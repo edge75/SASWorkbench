@@ -11,7 +11,8 @@
 # denomination as well and is answered with a status byte rather than a bare acknowledgement.
 #
 # @finding: 21.15.1 and 21.15.2 - the library refuses $09 for game zero and for a game past the last,
-# with the address and bit 7, rather than leaving it unanswered (lp.cpp:524).
+# with the address and bit 7, rather than leaving it unanswered (lp.cpp:524). Seen on the demo on
+# 10/12/2026.
 
 test "21.15.1 one game is disabled and enabled by long poll 09" {
   tag @egm-test-scripts @chapter-21 @needs-stimulus @finding

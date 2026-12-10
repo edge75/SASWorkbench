@@ -13,7 +13,7 @@
 #
 # @finding (13.8): lp86_MultipleLevelProgressive returns before its NACK on a group mismatch, the
 # NACK being commented out (lp.cpp:8395, "REET-13"), so the machine says nothing where the document
-# wants an acknowledgement or a refusal.
+# wants an acknowledgement or a refusal. Seen on the demo, in group 1, on 10/12/2026.
 #
 # Whether a level moved is read off the machine's progressive display, so it is a note. Every case
 # declares the machine enrolled in group 1 and is checked against the group it reports

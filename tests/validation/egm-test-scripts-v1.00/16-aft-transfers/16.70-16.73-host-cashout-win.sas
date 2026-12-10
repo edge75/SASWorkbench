@@ -6,8 +6,8 @@
 # the limit means a hand pay.
 #
 # The software machine takes a credit limit from a script and, as the platform it mirrors does, hands a
-# win past it to an attendant without offering it to the host: 16.73 passes, and the three that wait
-# for $6B are findings.
+# win past it to an attendant without offering it to the host, so the three that wait for $6B are
+# findings. 16.73 is one too: its first transfer, a zero one to the host, is refused on an empty machine.
 
 # @finding: no $6B, and the win is a hand pay, as in 16.71 (libsas_wrapper.cpp:3285, QSP CombinedAwardIsHandpaid).
 test "16.70 a win over the credit limit asks the host first" {
@@ -105,8 +105,11 @@ test "16.72 the win request goes ahead of the queue" {
 }
 
 # One cent is declared so a ten-credit win is ten dollars against a ten-dollar limit.
+# @finding: the zero transfer to the host is refused $87 on the empty machine, where Section 8 asks for a
+# successful transfer of zero. QSP clears "transfer from the machine" with nothing to transfer (the fix
+# behind 16.32), and the library refuses on that bit before looking at the amounts (lp.cpp:5338).
 test "16.73 with cashout to the host off, a big win is a hand pay" {
-  tag @egm-test-scripts @chapter-16 @needs-stimulus
+  tag @egm-test-scripts @chapter-16 @needs-stimulus @finding
   requires decoder.lp72, decoder.lp74, machine.aft
   requires machine.credit_limit, stimulus.bill, stimulus.play, stimulus.credit_limit, stimulus.asset_number
 

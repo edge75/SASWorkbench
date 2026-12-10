@@ -8,8 +8,8 @@
 #
 # 16.82 and 16.83 run against the software machine (D45) and carry @finding: the library refuses
 # a transfer that needs a lock synchronously in its reply and raises no $69 for it (lp.cpp:5373 and
-# 5515), where the document expects $69 to follow and repeat. 16.85 is in a file of its own, because
-# filling the history takes a step per transfer.
+# 5515), where the document expects $69 to follow and repeat; seen on the demo on 10/12/2026.
+# 16.85 is in a file of its own, because filling the history takes a step per transfer.
 
 test "16.82 a transfer that needs the machine locked" {
   tag @egm-test-scripts @chapter-16 @needs-a-person @finding

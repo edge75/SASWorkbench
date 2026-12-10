@@ -24,7 +24,7 @@ public sealed partial class QpmStimulusBackend(
     DemoProcess? demo = null,
     long? betCredits = null,
     ScriptedOutcomes? outcomes = null)
-    : IHostAwareStimulusBackend, IDisposable
+    : IHostAwareStimulusBackend, IClearsLeftovers, IDisposable
 {
     private readonly TicketAcceptor _acceptor =
         new(acceptorDirectory ?? TicketAcceptor.DefaultDirectory);

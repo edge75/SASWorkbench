@@ -10,9 +10,9 @@
 # its printer cannot take into a hand pay nor prints restricted tickets.
 
 # @finding: refused at once with $87, not pending then $90. A printer out of action takes the platform
-# out of play (QSP ConditionDefaults.h:74, SasNetwork_AftTransfer.hpp:1339), so the library refuses the
-# transfer as one it cannot take now (lp.cpp:5333) before the receipt is considered; with only receipts
-# unavailable it would refuse $90 at once (lp.cpp:5367), never pending first.
+# out of play (QSP ConditionDefaults.h:74), so it raises the library's busy answer for long poll $72
+# (QSP SasNetwork_AftTransfer.hpp:1543-1544) and the library answers $87 (lp.cpp:5293) before the
+# receipt is considered; with only receipts unavailable it would refuse $90 at once (lp.cpp:5370).
 test "16.87 a receipt the machine cannot print" {
   tag @egm-test-scripts @chapter-16 @needs-a-person @finding
   requires decoder.lp72, machine.aft

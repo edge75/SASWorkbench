@@ -53,6 +53,34 @@ public sealed partial class QpmStimulusBackend
         }
     }
 
+    /// <summary>The money half of a settle, which the run does before a case's first stimulus; the doors are left alone.</summary>
+    public IReadOnlyList<string> ClearLeftovers(IHostView host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        var done = new List<string>();
+        try
+        {
+            if (host.Unavailable is { } why)
+                done.Add($"a ticket record or hand pay left open was not checked: {why}");
+            else
+            {
+                ReadUnreadTicket(host, done);
+                ResetOpenHandpay(host, done);
+                GivePrinterBack(host, done);
+            }
+
+            return done;
+        }
+        catch (StimulusUnavailableException refused)
+        {
+            throw new StimulusUnavailableException(refused.Reason) { EndsTheCase = true };
+        }
+        finally
+        {
+            SettleLog?.WriteLine("before the case: " + string.Join("; ", done));
+        }
+    }
+
     // $4D 00 reads and acknowledges the current record; a machine without enhanced validation leaves it unanswered
     // (10.2.6), and its ticket is read with $3D instead.
     private static void ReadUnreadTicket(IHostView host, List<string> done)
