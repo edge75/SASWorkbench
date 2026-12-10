@@ -220,13 +220,14 @@ public sealed partial class FakeEgmAftTests
         long Bit() => SasMessageDecoder.DecodeResponse(features, Host.Execute(0xA0, [0x00, 0x00]).Frame)
             .Number("feature_codes_1")!.Value & 0x02;
 
+        // The machine starts empty, so $02 (transfer from the machine) is clear throughout (Table 8.2b).
         Assert.Equal(0x02, Bit());
-        Assert.Equal(0x13, Lock("FF000000").Number("available_transfers"));
+        Assert.Equal(0x11, Lock("FF000000").Number("available_transfers"));
 
         Machine.SetAftBonus(false);
 
         Assert.Equal(0x00, Bit());
-        Assert.Equal(0x03, Lock("FF000000").Number("available_transfers"));
+        Assert.Equal(0x01, Lock("FF000000").Number("available_transfers"));
         Assert.Equal(0x87, Send72(FullTransfer(0x10, 500, 0, "1")).Number("transfer_status"));
     }
 

@@ -8,9 +8,9 @@
 # decides which game's meters it lands on; 15.27 checks that the per-game meters add up to the
 # machine's total.
 
-# @finding: the $6F readings do not move. The library answers codes D7, D8 and D9 from its own
-# validation meters (libsas.h:1489 to :1497, read at lp.cpp:4281) and keeps the three legacy bonus
-# meters apart, where only $9A reads them (lp.cpp:9354).
+# @finding: the $6F readings do not move. The platform keeps the meters itself and answers D7, D8
+# and D9 as reserved, so zero (QSP SasNetwork_Meters.hpp:1102-1104); the library keeps the three
+# legacy bonus meters apart, where only $9A reads them (lp.cpp:9354). Seen on the demo on 10/12/2026.
 test "15.26 each bonus lands on the meter for its tax status" {
   tag @egm-test-scripts @chapter-15 @needs-a-person @finding
   requires machine.legacy_bonus, decoder.lp9A, host.meter_arithmetic

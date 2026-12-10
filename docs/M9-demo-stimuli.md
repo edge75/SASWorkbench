@@ -52,6 +52,12 @@ alone.
 A refusal raised by the peripheral driver now **ends the case**: the remaining steps are skipped with the
 reason, as a channel that cannot be opened already does.
 
+A third, **`IClearsLeftovers`**, is the money half of `egm settle`: the ticket, the hand pay and the printer,
+not the doors (M11 W4, D). On the demo the runner calls it before a case's first stimulus unless that
+stimulus is itself `egm settle`, so a hand pay one case raised as it ended (14.8's last collect) no longer
+locks the next case's cash-out (16.82). That step's report line starts `before the case:`; a hand pay it
+cannot clear skips the case naming it.
+
 ## Run options
 
 * `--egm-exe <file>` — the demo's executable. Offers `machine.power_cycle`,

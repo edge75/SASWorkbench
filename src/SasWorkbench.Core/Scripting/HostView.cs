@@ -40,6 +40,14 @@ public interface IStimulusPreflight
     string? Refusal(StimulusStep step);
 }
 
+/// <summary>A backend on a real machine that clears the money an earlier case left open before a case first drives it.</summary>
+public interface IClearsLeftovers
+{
+    /// <summary>Reads an unread ticket, resets an open hand pay and gives the printer back, and says what it did.</summary>
+    /// <exception cref="StimulusUnavailableException">Something left open could not be cleared, which ends the case.</exception>
+    IReadOnlyList<string> ClearLeftovers(IHostView host);
+}
+
 /// <summary>A backend that confirms some steps through the host.</summary>
 public interface IHostAwareStimulusBackend : IStimulusBackend
 {

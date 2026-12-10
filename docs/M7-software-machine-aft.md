@@ -75,7 +75,6 @@ machine has. Every such place carries a one-line comment saying it is the platfo
 |---|---|
 | 16.24 | A lock naming no transfer condition is refused `$FF` (`lp.cpp:6505`); the document expects locked. |
 | 16.30 | A lock with no timeout is taken (`$00`, not `$FF`) and then released at once on Windows (`libsas_windows.cpp:857`) or never on Linux (`libsas_linux.cpp:315`). |
-| 16.32 | The platform offers transfer from the machine with nothing on it, so the lock stands. |
 | 16.82, 16.83 | A transfer that needs a lock is refused in the reply and raises no `$69` (`lp.cpp:5373`, `:5515`). |
 
 ---

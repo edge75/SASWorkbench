@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using SasWorkbench.Core.Protocol;
+using SasWorkbench.Core.Scripting;
 
 namespace SasWorkbench.Egm;
 
@@ -136,10 +137,17 @@ public sealed partial class FakeEgm
     {
         if (!_aftOn)
             return 0;
+
+        // Section 8.2, Table 8.2b: with nothing to transfer, the transfer from the machine is not possible (QSP AftAvailability.h:191).
+        byte possible = HoldsFundsForHost() ? ConfiguredTransfers : (byte)(ConfiguredTransfers & ~0x02);
         if (_hostCashoutDue != 0)
-            return (byte)(ConfiguredTransfers & 0x02);
-        return IsPlayable() ? ConfiguredTransfers : (byte)0;
+            return (byte)(possible & 0x02);
+        return IsPlayable() ? possible : (byte)0;
     }
+
+    /// <summary>True while the credit meter or an unpaid jackpot holds an amount the host could take (QSP MachineHoldsFundsForHost).</summary>
+    private bool HoldsFundsForHost() =>
+        Meters.Read(SasMeterCode.CurrentCredits) > 0 || _handpay is { Kind: HandpayKind.Jackpot, AmountCents: > 0 };
 
     private byte AftStatus()
     {

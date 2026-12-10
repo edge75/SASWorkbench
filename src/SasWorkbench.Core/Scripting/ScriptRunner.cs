@@ -1510,8 +1510,13 @@ public sealed partial class ScriptRunner
         window.At = at;
         window.Description = step.Describe();
 
+        IReadOnlyList<string>? cleared = null;
         try
         {
+            // Before the printer is withdrawn below, or giving it back would undo that.
+            if (environment.Stimulus is IClearsLeftovers clears && OpensTheCase(test, step))
+                cleared = clears.ClearLeftovers(new RunnerHostView(engine, machine, exceptions, _openHandpays));
+
             bool printerWithdrawn = WithdrawsPrinter(environment.Stimulus, step);
             if (printerWithdrawn && step is HandpayStep
                 && SetPrinterAsCashoutDevice(engine, machine, allowed: false) is { } refused)
@@ -1571,13 +1576,15 @@ public sealed partial class ScriptRunner
                     At: at) { IsAssertion = true };
             }
 
-            return new StepResult(step.Location, step.Describe(), Verdict.Pass,
-                Actual: printerWithdrawn
-                    ? step is HandpayStep
-                        ? "the host withdrew the printer as cash-out device (7B bit 0) first"
-                        : "the host gave the printer back as cash-out device (7B bit 0) after"
-                    : resync?.Summary,
-                At: at);
+            string? actual = printerWithdrawn
+                ? step is HandpayStep
+                    ? "the host withdrew the printer as cash-out device (7B bit 0) first"
+                    : "the host gave the printer back as cash-out device (7B bit 0) after"
+                : resync?.Summary;
+            if (cleared is not null)
+                actual = "before the case: " + string.Join("; ", cleared) + (actual is null ? "" : "; " + actual);
+
+            return new StepResult(step.Location, step.Describe(), Verdict.Pass, Actual: actual, At: at);
         }
         catch (StimulusUnavailableException unavailable)
         {
@@ -1588,6 +1595,10 @@ public sealed partial class ScriptRunner
                 Reason: unavailable.Reason, At: at);
         }
     }
+
+    /// <summary>True for a case's first stimulus, unless it is a settle, which clears the same leftovers itself.</summary>
+    private static bool OpensTheCase(ScriptTest test, StimulusStep step) =>
+        step is not SettleStep && ReferenceEquals(test.Steps.OfType<StimulusStep>().FirstOrDefault(), step);
 
     /// <summary>The run of door and button steps that starts at this one, with nothing else between them.</summary>
     private static List<StimulusStep> GroupStartingAt(ScriptTest test, StimulusStep first)

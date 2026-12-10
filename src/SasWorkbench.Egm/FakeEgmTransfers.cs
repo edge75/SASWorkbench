@@ -380,7 +380,8 @@ public sealed partial class FakeEgm
             return 0x94;
         if (total > TransferLimitCents() && request.Code == 0x00 && toMachine && !bonus)
             return 0x84;
-        if (request.Asset != AssetNumber)
+        // Table 8.3e: asset number zero is refused even when the host sends zero too (libsas 6.1.0.6 lp.cpp:5465).
+        if (request.Asset == 0 || request.Asset != AssetNumber)
             return 0x93;
 
         // An in-house receipt needs a patron account and a debit one a card number (lp.cpp:5406).

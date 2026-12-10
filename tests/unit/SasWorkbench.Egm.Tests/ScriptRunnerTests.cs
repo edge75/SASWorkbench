@@ -43,9 +43,10 @@ public class ScriptRunnerTests
             host poll every 20ms
             host expect link up within 2s
             host send lp 74 data FF000000
-            host expect field available_transfers == $13
+            host expect field available_transfers == $11
             """;
 
+        // An empty machine offers no transfer from the machine, so $02 is clear (Table 8.2b).
         TestOutcome on = Run(script);
         Assert.True(on.Verdict == Verdict.Pass, Explain(on));
 
