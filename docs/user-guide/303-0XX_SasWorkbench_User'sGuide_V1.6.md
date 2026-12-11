@@ -2,7 +2,7 @@
 
 **User Guide**
 
-Document 303-0XX, version 1.5
+Document 303-0XX, version 1.6
 
 **Document revision history**
 
@@ -14,12 +14,13 @@ Document 303-0XX, version 1.5
 | 1.3 | 11/11/2026 | Describes SasWorkbench 0.2.4: says how to cause `$32` with nvman, and how sequenced cases keep the link alive and resynchronise the machine around manual steps. | Alessio Brizi |
 | 1.4 | 26/11/2026 | Describes SasWorkbench 0.3.0: the serial link on Linux and `sasctl probe --serial`, the new script steps and machine declarations, and what the software machine and the `manual` stimulus now offer. | Alessio Brizi |
 | 1.5 | 04/12/2026 | Describes SasWorkbench 0.4.0: stopping a run with its reports (`--stop-file`, Ctrl+C, SIGTERM, exit code 130), the record written as the run goes, and the declared devices and demo stimuli added since 0.3.0. | Alessio Brizi |
+| 1.6 | 11/12/2026 | Describes SasWorkbench 0.5.0: with the `qpm` stimulus a ticket, hand pay or printer left open by an earlier case is cleared before each case, and `egm settle` also resets a hand pay already read. The wire log names a late reply, and the software machine's AFT changes on an empty machine and for asset number zero. | Alessio Brizi |
 
 # About this document
 
 ## Purpose
 
-This guide explains how to use SasWorkbench 0.4.0 to test a gaming machine over the SAS protocol.
+This guide explains how to use SasWorkbench 0.5.0 to test a gaming machine over the SAS protocol.
 It covers installation, the serial and TCP links, running the suites, the reports, the window and
 reading a recorded run, byte by byte.
 
@@ -114,7 +115,7 @@ These have not been measured yet:
 - other types of serial port, for example a UART dedicated to SAS;
 - the serial link on Linux, which 0.3.0 introduces.
 
-The reports and the window of 0.4.0 still mark the serial link as UNVERIFIED. On Windows their
+The reports and the window of 0.5.0 still mark the serial link as UNVERIFIED. On Windows their
 caveat sentence says that only the on-board UART of the IQ-2 has been measured, and SasWorkbench
 cannot tell that port from a USB adapter. On Linux it says that the link has not yet been measured
 on a board. On both it adds that the wakeup bit is not seen on received bytes. The test of 29/10
@@ -190,7 +191,7 @@ each port when it opens and refused if the driver drops it; not yet measured on 
 adapters are unmeasured." From 0.4.0 both add "The wakeup bit is sent but not seen on received
 bytes, so cases that listen for a loop-break chirp are skipped."
 
-In 0.4.0 serial still carries the UNVERIFIED label, even after the test of 29/10/2026 on an
+In 0.5.0 serial still carries the UNVERIFIED label, even after the test of 29/10/2026 on an
 on-board UART. The section "What is verified" explains why.
 
 The provenance line appears in the console at the end of a run, in every report and in the window.
@@ -222,14 +223,47 @@ They are divided into three trees.
 Inside `tests/validation/`, the folder `egm-test-scripts-v1.00/` contains 633 tests in 136 files, and
 `demo-scripted-outcomes/` 2 tests in 1 file.
 
-The numbers in the table come from `sasctl run <tree> --list` on version 0.4.0.
+The numbers in the table come from `sasctl run <tree> --list` on version 0.4.0; 0.5.0 adds and
+removes no test.
 
 The folder `tests/regression/wire/` contains a single test: the link comes up and the machine
 identifies itself. It is the first test to run on a new link.
 
-## Version 0.4.0 and its status
+## Version 0.5.0 and its status
 
-This guide describes SasWorkbench 0.4.0. Compared with 0.3.0, these things change in 0.4.0.
+This guide describes SasWorkbench 0.5.0. Compared with 0.4.1, these things change in 0.5.0.
+
+The `qpm` stimulus, against the demo:
+
+- before the first stimulus step of every case, unless that step is itself `egm settle`, the run
+  reads a ticket left unread, resets a hand pay left open and gives the printer back as the cash-out
+  device; it leaves the doors alone (section "qpm" in the chapter "Running the suites");
+- the report line of that step starts `before the case:` and says what was found;
+- a hand pay left open that cannot be cleared ends the case, which is skipped with the reason.
+
+The software machine, used with `--loopback --stimulus software`:
+
+- it offers transfer from the machine, to the host, only while its credit meter or an unpaid
+  jackpot holds an amount, as the platform it mirrors does; on an empty machine a lock request for
+  that condition alone is refused, and a transfer to the host is refused with `$87`;
+- it refuses an AFT transfer with asset number zero with `$93`, whatever asset number it has.
+
+The test trees:
+
+- in `tests/validation/egm-test-scripts-v1.00`, case 16.32 is no longer a finding, and cases 16.64
+  and 16.73 now are: an empty machine refuses their transfer to the host with `$87`.
+
+0.4.1 changed these things, compared with 0.4.0:
+
+- a software-machine run gives the same result on a busy laptop as on an idle one;
+- a reply that arrives after the host has stopped waiting for it is named in the wire log as the
+  machine's late reply to its long poll, with its delay in milliseconds (Appendix B, "Sending
+  messages");
+- with the `qpm` stimulus, `egm settle` also resets a hand pay that an earlier case of the run read
+  with `$1B` but never reset; it uses the reset keyswitch, or long poll `$94` when the demo declares
+  none.
+
+0.4.0 changed these things, compared with 0.3.0.
 
 Running a suite and its reports:
 
@@ -498,7 +532,7 @@ corrections. The serial transport has not changed since then, except for its cav
 
 SasWorkbench is published as a release on GitHub, each release with the Windows and Linux packages
 and a `SHA256SUMS` file. Release 0.1.0 does not contain many of the functions
-described here. To use the functions of 0.4.0, take release 0.4.0 or build it from source, as the
+described here. To use the functions of 0.5.0, take release 0.5.0 or build it from source, as the
 chapter "Installation" explains.
 
 %%PAGEBREAK
@@ -582,7 +616,7 @@ sasctl --version
 The reply is the version number alone:
 
 ```
-0.4.0
+0.5.0
 ```
 
 Then ask `sasctl` what it can do in this environment:
@@ -809,7 +843,7 @@ For comparison, the demo over TCP on 17/10 had given 77 / 8 / 0 in the same swee
 The test on the board confirms the cause of the `3F` replies. For the long polls it confirms that the
 two fixes work together, not which of the two was needed: 0.2.1 introduced them together.
 
-0.4.0 still marks the serial link as UNVERIFIED. The caveat sentence names the one port measured,
+0.5.0 still marks the serial link as UNVERIFIED. The caveat sentence names the one port measured,
 the on-board UART of the IQ-2, says that USB adapters have not been measured, and says that the
 cases that listen for a loop-break chirp are skipped.
 
@@ -846,7 +880,7 @@ poll `$A0`, which describes the enabled functions.
 The silence of a long poll can therefore be a machine setting, not a fault. Before you look for a
 link problem, check which channel the command's category belongs to.
 
-The following table gives the output of `sasctl catalogue channels` in 0.4.0. The data are read
+The following table gives the output of `sasctl catalogue channels` in 0.5.0. The data are read
 from the machine's library.
 
 | Category | Gated long polls | Filtered exceptions | `$A0` bits cleared |
@@ -1149,8 +1183,9 @@ acceptor and printer faults, power cycles, memory faults and memory clears, the 
 cash outs held open, the limits, AFT and legacy bonusing settings, progressive wins, the choice of
 game and denomination, the poll address and a component change. In 0.4.0 it also plays the game
 the player chose, recalls past games, has its hand pays cleared by the host, raises a tilt, out of
-service and a low battery, and takes the operator's restricted ticket setting. It is used only in
-loopback.
+service and a low battery, and takes the operator's restricted ticket setting. From 0.5.0 it offers
+transfer from the machine only while its credit meter or an unpaid jackpot holds an amount, and
+refuses an AFT transfer with asset number zero. It is used only in loopback.
 
 By default the software machine has only what the platform it mirrors has: no coin acceptor, hopper
 or reels, and only the memory faults that the platform reports. From 0.4.0 a case can declare more,
@@ -1194,6 +1229,18 @@ never mistaken for those of the plain demo.
 unread, resets a hand pay left open and makes the printer the cash-out device again. Then it shuts
 the doors.
 
+A hand pay is also open when an earlier case of the same run read it with `$1B` and no `$52` has
+come since, even if `$1B` now reads zero. `egm settle` resets it with the reset keyswitch, or with
+long poll `$94` when the demo declares no reset keyswitch. If the hand pay is still not reset, the
+step is skipped with the reason.
+
+From 0.5.0 the run does the same money steps before the first stimulus step of every case, unless
+that step is itself `egm settle`. It does not touch the doors. The report line of that step starts
+`before the case:` and lists what was found, for example
+`before the case: no validation record waiting ($4D 00 read zeros); no hand pay waiting ($1B read zero); printer is the cash-out device`.
+`sasctl run` also prints that line on the error output. If a hand pay left open cannot be cleared,
+the step is skipped with the reason and the case ends, as for any step the demo refuses.
+
 A step that the demo can never carry, such as the operator menu or a jackpot, skips the case before
 it starts, with the reason. A step that the demo refuses during a case ends the case: the steps
 after it are skipped with the same reason, because they would measure a machine that nobody drove.
@@ -1228,7 +1275,7 @@ Every test can carry tags, written in the script with `tag`. Two options use the
 
 The name is written with or without `@`. Each option accepts only one tag.
 
-These are the most used tags in the test trees of 0.4.0:
+These are the most used tags in the test trees of 0.5.0:
 
 | Tag | Tests that carry it |
 | --- | --- |
@@ -1238,7 +1285,7 @@ These are the most used tags in the test trees of 0.4.0:
 | `@wire-only` | 122 |
 | `@chapter-16`, `@chapter-6`, `@chapter-10`, `@chapter-4` | 90, 72, 73, 60 |
 | `@destructive` | 59 |
-| `@finding` | 54 |
+| `@finding` | 55 |
 | `@accounting-denomination` | 44 |
 | `@needs-configuration` | 21 |
 | `@channel2` | 8 |
@@ -1495,7 +1542,7 @@ stimulus.ticket: this environment provides no 'stimulus.ticket'
 stimulus.real_time_events: this environment provides no 'stimulus.real_time_events'
 ```
 
-Some capabilities are not offered by any environment in 0.4.0, for example `host.collision` and
+Some capabilities are not offered by any environment in 0.5.0, for example `host.collision` and
 `host.byte_timing`. The tests that require them are always skipped. Others, such as
 `stimulus.handpay` and `machine.power_cycle`, are offered only by some stimuli: with
 `--stimulus none` the tests that require them are skipped. Others again, such as `machine.hopper`,
@@ -1569,7 +1616,7 @@ letting the general polls read the exceptions.
 
 ## The fixed times
 
-Some times are fixed in 0.4.0. Only three can be changed from the command line.
+Some times are fixed in 0.5.0. Only three can be changed from the command line.
 
 | Time | Value | Changed with |
 | --- | --- | --- |
@@ -1621,7 +1668,7 @@ the same sentence to the caveat of its report:
 back. It makes no assertions: it is used to obtain real bytes for every reply, and to check a layout
 against those bytes.
 
-A command that changes the machine is not sent. 0.4.0 asks 85 of the 124 commands in the catalogue
+A command that changes the machine is not sent. 0.5.0 asks 85 of the 124 commands in the catalogue
 and withholds 39. Among those withheld are `$01` (stop play), `$02` (start play), `$0E` (real-time
 events), `$21` (ROM signature) and the commands that move money.
 
@@ -2680,7 +2727,7 @@ from 0.2.1 on.
 | `error: the stop file <file> already exists, so the run would stop at once. Delete it first.` | the stop file of an earlier run is still there | delete the file, then start the run |
 | A line that starts with `!! streaming to`, and code 2 | `run.jsonl` could not be written as the run went | free space or permissions in the `--out` folder; unless the next row's line follows, the file holds the complete report |
 | A line that starts with `!! the complete report could not replace`, and code 2 | the complete report could not replace `run.jsonl` at the end | free space or permissions in the `--out` folder; the file keeps only what was written as the run went |
-| Skip `<capability>: this environment provides no '<capability>'` | a stimulus or a function is missing | choose the right stimulus; some capabilities do not exist in 0.4.0 (Appendix C) |
+| Skip `<capability>: this environment provides no '<capability>'` | a stimulus or a function is missing | choose the right stimulus; some capabilities do not exist in 0.5.0 (Appendix C) |
 | Skip `host.chirp: this link does not report the wakeup bit on received bytes, ...` | a test that requires `host.chirp`, on a serial link | expected on serial; run the case over TCP against the demo |
 | Outcome `AnsweredWithEvent` | an exception queued, with real-time reporting active | empty the queue with `host forget exceptions` before the long poll; do not leave reporting on |
 
@@ -2692,7 +2739,7 @@ from 0.2.1 on.
 | Failures on units: meters or amounts that differ by a factor | the machine's accounting denomination is not the one that the test assumes | check the denomination in the audit menu and the test's `machine accounting denomination` declaration; on the demo, `sasctl nvram show` prints the `accounting unit` stored in the memory, and long poll `$1F` gives the unit in force |
 | The `send lp` step fails with `AnsweredWithEvent` | exception queued | see the earlier row on `AnsweredWithEvent` |
 | `1 failed (1 labelled a finding)` in `tests/conformance` | case 10.1.4 fails on purpose | it is the expected result; see "The @finding case" |
-| On the demo, after a test with a ticket, every cashout locks up in hand pay and the machine refuses banknotes and tickets | a ticket printed and not read back: the machine stops using the printer | have the ticket read back in every test that prints one; to unlock the machine, work on the machine itself is needed |
+| On the demo, after a test with a ticket, every cashout locks up in hand pay and the machine refuses banknotes and tickets | a ticket printed and not read back: the machine stops using the printer | have the ticket read back in every test that prints one; with `--stimulus qpm`, from 0.5.0, the run reads a ticket left unread and gives the printer back before each case, as `egm settle` does; if the machine is still locked, work on the machine itself is needed |
 
 ## Window
 
@@ -2860,7 +2907,7 @@ frequent case is an expectation written for another machine.
 
 %%APPENDIX Appendix A - sasctl command reference
 
-This appendix lists every command and every option of `sasctl` 0.4.0. The descriptions come from
+This appendix lists every command and every option of `sasctl` 0.5.0. The descriptions come from
 the text of `sasctl --help`, and for `nvram` also from `sasctl nvram --help`. A duration is written
 as `200ms`, `5s` or `2m`.
 
@@ -3147,7 +3194,7 @@ polling round costs.
 
 %%APPENDIX Appendix B - The script language
 
-This appendix describes the script language of SasWorkbench 0.4.0. The examples come from the
+This appendix describes the script language of SasWorkbench 0.5.0. The examples come from the
 scripts in the `tests/` folder of the repository, except where stated otherwise.
 
 **Structure of a file**
@@ -3282,6 +3329,12 @@ passes only with `Silent`.
 `host send gp` and `host send sync` are used only after `host poll sequence`. `host send sync` first
 discards any bytes that a late reply left on the line, and the log records them with the note
 `left on the line by an answer that came too late`.
+
+From 0.4.1, when the discarded bytes are the reply to a long poll that the machine left unanswered,
+the note goes on:
+`it is the machine's reply to long poll $<hh>, <n> ms after that poll was sent, so the machine answered late`.
+The step that sent that long poll has already ended `Silent`: the note tells a slow machine from a
+silent one.
 
 `to <hh>` sends the message to another machine of the round, as in `host send lp 1F to 04`.
 
@@ -3527,6 +3580,11 @@ next assertion fails: always write the corresponding `requires`.
 
 The path of `egm ticket insert <file>` is relative to the current folder, not to the script's
 folder.
+
+With `qpm`, `egm settle` reads a ticket left unread, resets a hand pay left open, with the reset
+keyswitch or long poll `$94`, and gives the printer back before it shuts the doors. From 0.5.0 a
+`qpm` run does the same, without the doors, before the first stimulus step of every case; that
+step's line starts `before the case:` (section "qpm" in the chapter "Running the suites").
 
 The kind of `egm memory fault` names the exception the fault should raise: `cmos-recovered` ($31),
 `cmos-lost` ($32), `cmos-bad-device` ($33), `eeprom-data` ($34), `eeprom-bad-device` ($35),
@@ -3800,13 +3858,13 @@ skipped with a sentence such as
 | `machine.multiple_denominations` | long poll `$B2` | present when the machine offers more than one denomination |
 | `machine.cashout_limit` | long poll `$A4` | present when the machine reports a cash-out limit |
 
-**Capabilities skipped on 29/10, and in 0.4.0**
+**Capabilities skipped on 29/10, and in 0.5.0**
 
 Any other key can be written, but no environment offers it, and the tests that require it are always
 skipped. These keys were among the most frequent skips in the tests of 29/10; the last column says
-which of them 0.4.0 offers:
+which of them 0.5.0 offers:
 
-| Capability | Tests skipped in the validation suite on 29/10 | In 0.4.0 |
+| Capability | Tests skipped in the validation suite on 29/10 | In 0.5.0 |
 | --- | --- | --- |
 | `stimulus.handpay` | 21 | offered by `manual`, `software` and, with a cashout button, `qpm` |
 | `host.validation_sequence` | 10 | offered by every environment |
