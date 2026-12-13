@@ -77,11 +77,12 @@ function(saswb_substitute_qpm_printer)
 				"substitute. QPM2 has moved and this hook needs rereading rather than forcing.")
 		endif()
 
-		#	The ticket encoder and the wallet come from qpm_simulator, so there is one C++ writer
-		#	of a ticket rather than a second one here that could drift from it (D37).
+		#	The ticket encoder, its barcode and the wallet come from qpm_simulator, so there is one C++
+		#	writer of a ticket rather than a second one here that could drift from it (D37).
 		list(APPEND kept
 			"${shim}"
 			"${SASWB_QPM_SIMULATOR_ROOT}/src/Ticket.cpp"
+			"${SASWB_QPM_SIMULATOR_ROOT}/src/Barcode.cpp"
 			"${SASWB_QPM_SIMULATOR_ROOT}/src/Wallet.cpp")
 
 		set_target_properties(${target} PROPERTIES SOURCES "${kept}")
