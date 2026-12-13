@@ -15,9 +15,8 @@
 # locks at once whenever it is playable and no game is running, so a lock request answers $00
 # there, and $40 only during a game held open with 'egm game start'.
 #
-# Three cases carry @finding. 16.25's first lock is taken at once and its debit refused, 16.29's
-# second transfer is taken, and 16.30's lock with no timeout is taken and released at once rather
-# than refused; the reasons are on each case.
+# Two cases carry @finding. 16.25's first lock is taken at once and its debit refused, and 16.29's
+# second transfer is taken; the reasons are on each case.
 
 # @finding: the first lock answers $00, not $40, because the platform answers locked at once on a
 # playable machine with no game running (QSP SasNetwork_AftTransfer.hpp:1119); and the debit transfer
@@ -199,12 +198,10 @@ test "16.29 a lock pending while a transfer is in progress" {
   note "The second transfer must follow the lock request before the machine has had time to lock."
 }
 
-# The library refuses a lock only for a transfer condition it does not offer (lp.cpp:6505); a zero
-# timeout is stored and the lock taken, so the answer is $00, and the zero-length lock timer then
-# fires at once on Windows (libsas_windows.cpp:857) but never on Linux (libsas_linux.cpp:315).
-# So the case passes on a Windows machine, as the demo did on 10/12/2026, and fails on Linux.
+# A lock with no timeout is refused $FF, as a transfer condition the machine does not offer is
+# (libsas 6.1.0.13 lp.cpp:6576), on Windows and Linux alike.
 test "16.30 a lock runs out" {
-  tag @egm-test-scripts @chapter-16 @needs-a-person @finding @slow
+  tag @egm-test-scripts @chapter-16 @needs-a-person @slow
   requires decoder.lp74, machine.aft
 
   host connect loopback address 01

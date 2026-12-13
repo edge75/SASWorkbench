@@ -171,16 +171,21 @@ public sealed partial class FakeEgmAftTests : IDisposable
     }
 
     /// <summary>
-    /// The library takes a lock with no timeout - the condition is met - and the Windows timer it
-    /// arms with a zero due time fires at once, so the lock ends as soon as it begins.
+    /// Section 8.2 lets a machine refuse a lock it could not hold, and libsas 6.1.0.13 refuses one with
+    /// a timeout of zero as it does a condition it does not offer (lp.cpp:6576): $FF, no $6F, and a lock
+    /// already standing is withdrawn rather than refreshed to nothing.
     /// </summary>
     [Fact]
-    public void A_lock_with_no_timeout_is_answered_locked_and_ends_at_once()
+    public void A_lock_with_no_timeout_is_refused_and_ends_a_standing_lock()
     {
         Start();
 
-        Assert.Equal(0x00, LockStatus("000F0000"));
-        Thread.Sleep(100);
+        Assert.Equal(0xFF, LockStatus("000F0000"));
+        Assert.Equal(0xFF, LockStatus("FF000000"));
+        Assert.DoesNotContain(GameLocked, Drain());
+
+        Assert.Equal(0x00, LockStatus("000F9999"));
+        Assert.Equal(0xFF, LockStatus("000F0000"));
         Assert.Equal(0xFF, LockStatus("FF000000"));
     }
 
@@ -263,6 +268,33 @@ public sealed partial class FakeEgmAftTests : IDisposable
         Assert.Equal(2, final.Number("transaction_buffer_position"));
         Assert.Equal(0, Machine.Meters.Read(SasMeterCode.CurrentCredits));
         Assert.Equal(1000, Machine.Meters.Read(SasMeterCode.InHouseCashableTransfersToHost_Cents));
+    }
+
+    /// <summary>
+    /// Section 8.4 asks an empty machine to complete an in-house transfer of all its credits to the host
+    /// for zero. Transfer from the machine stays off, so a lock still names it as unavailable, but
+    /// libsas 6.1.0.13 lets that one request through to its other checks (lp.cpp:5397).
+    /// </summary>
+    [Fact]
+    public void An_empty_machine_completes_a_zero_transfer_to_the_host()
+    {
+        Start(Quick);
+        Assert.Equal(0, Lock("FF000000").Number("available_transfers")!.Value & 0x02);
+
+        Assert.Equal(0x40, Send72(Transfer(0x80, 0, "1")).Number("transfer_status"));
+        SasDecoded final = WaitForFinal();
+
+        Assert.Equal(0x00, final.Number("transfer_status"));
+        Assert.Equal(0, final.Number("cashable_amount"));
+    }
+
+    /// <summary>The exemption is for that one transfer type: a win paid to the host is still refused $87 on an empty machine.</summary>
+    [Fact]
+    public void An_empty_machine_still_refuses_other_transfers_to_the_host()
+    {
+        Start(Quick);
+
+        Assert.Equal(0x87, Send72(Transfer(0x90, 0, "1")).Number("transfer_status"));
     }
 
     [Fact]

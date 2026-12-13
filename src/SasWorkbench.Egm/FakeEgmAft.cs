@@ -185,7 +185,9 @@ public sealed partial class FakeEgm
             {
                 byte available = AvailableTransfers();
                 bool offered = (condition & ((available & 0x07) | ((available >> 1) & 0x08))) != 0;
-                if (offered && _aftCycle != AftCycle.Pending)
+
+                // Section 8.2: a lock timeout of zero is refused $FF, as a condition not offered is (libsas 6.1.0.13 lp.cpp:6576).
+                if (offered && timeout != 0 && _aftCycle != AftCycle.Pending)
                 {
                     _lockRemainingHundredths = timeout;
 
@@ -201,7 +203,7 @@ public sealed partial class FakeEgm
                 }
                 else
                 {
-                    // Section 8.2: a lock the machine cannot offer is refused and any standing lock is withdrawn (lp.cpp:6588).
+                    // Section 8.2: a lock the machine cannot offer, or with no timeout, is refused and any standing lock is withdrawn (lp.cpp:6588).
                     UnlockGame();
                     status = NotLocked;
                 }

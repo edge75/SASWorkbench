@@ -368,7 +368,9 @@ public sealed partial class FakeEgm
             return 0x87;
         if (toMachine && (available & 0x01) == 0)
             return 0x87;
-        if (toHost && (available & 0x02) == 0)
+        // Section 8.4: an empty machine still completes an in-house transfer of all credits to the host for zero (libsas 6.1.0.13 lp.cpp:5397).
+        bool zeroCashout = request.Type == 0x80 && cashableCents == 0 && restrictedCents == 0 && nonrestrictedCents == 0;
+        if (toHost && (available & 0x02) == 0 && !zeroCashout)
             return 0x87;
         if (toTicket && (available & 0x04) == 0)
             return 0x82;
