@@ -81,17 +81,20 @@ expected.
 The demo EGM runs in another process and the SAS link is carried over a TCP socket.
 
 1. Check the pinned revisions, because EGM behaviour changes underneath a passing suite if they
-   move. The demo is built from clones held at the pin, never from `C:\Progetti\libsas` or
-   `C:\Progetti\QSP`, which other work moves between branches:
+   move. The demo is built from clones held at the pin, never from `C:\Progetti\libsas`,
+   `C:\Progetti\QSP` or `C:\Progetti\qpm_simulator`, which other work moves between branches:
 
    ```
    git -C C:/work/libsas-6.1.0.13 rev-parse HEAD
    git -C C:/work/qsp-02ba5502 rev-parse HEAD
+   git -C C:/work/qpm_simulator-1877874 rev-parse HEAD
    ```
 
    They must equal the commits in `fixtures/pinned-versions.json` (libsas
    `679987deb3291a59c78372dd253bc736937d2101`, tag `v6.1.0.13`; QSP
-   `02ba5502c04adcc210f8f167e530903540d7c2b6`, tag `v2.3.8.15`), and the clones must be clean.
+   `02ba5502c04adcc210f8f167e530903540d7c2b6`, tag `v2.3.8.15`; qpm_simulator
+   `1877874b8541c57a59ef4c33ddde37e47282ff99`, one commit after `v2.0.0.11`), and the clones must
+   be clean.
    When libsas moves ahead, clone the new tag beside it, point the preset's
    `FETCHCONTENT_SOURCE_DIR_SAS` at the new clone, re-pin, and run
    `python tools/protogen/protogen.py --libsas C:/work/libsas-<version> --check`.
@@ -111,8 +114,8 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    The demo v2.0.4.51 declares QSP v2.3.8.7, so the preset points `FETCHCONTENT_SOURCE_DIR_QSP` at
    the QSP clone of step 1. QSP v2.3.8.15 declares libsas v6.1.0.13 and QPM2 v9.0.0.45; the preset
    still points `FETCHCONTENT_SOURCE_DIR_SAS` at the libsas clone, and fetches QPM2 as declared.
-   `SASWB_QPM_SIMULATOR_ROOT` points at `C:\Progetti\qpm_simulator`, whose ticket encoder, barcode
-   and wallet the substituted printer compiles in. The demo runs from `bin\SasWorkbenchPin\x64`.
+   `SASWB_QPM_SIMULATOR_ROOT` points at the qpm_simulator clone of step 1, whose ticket encoder,
+   barcode and wallet the substituted printer compiles in. The demo runs from `bin\SasWorkbenchPin\x64`.
    It must be built **Release**. A Debug build of the platform needs the `DEMO` licence feature on
    top of `SAS`, and the key in this machine's secure storage carries `SAS` only — built Debug the
    machine raises a licence lockup and takes no money (BLOCKERS.md Trap D).
