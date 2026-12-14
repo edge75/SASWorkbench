@@ -41,8 +41,8 @@
       "commit": "1877874b8541c57a59ef4c33ddde37e47282ff99",
       "branch": "main",
       "pinnedOn": "2026-12-13",
-      "howItIsHeld": "QSP v2.3.8.15 declares v2.0.0.10. SASWB_QPM_SIMULATOR_ROOT in the preset points at the checkout at C:/Progetti/qpm_simulator, whose ticket encoder, barcode and wallet the substituted printer compiles in.",
-      "verify": "git -C C:/Progetti/qpm_simulator rev-parse HEAD"
+      "howItIsHeld": "QSP v2.3.8.15 declares v2.0.0.10. SASWB_QPM_SIMULATOR_ROOT in the preset SasWorkbenchPin points at a clone held at this commit, C:/work/qpm_simulator-1877874, whose ticket encoder, barcode and wallet the substituted printer compiles in, so the build never uses the checkout at C:/Progetti/qpm_simulator.",
+      "verify": "git -C C:/work/qpm_simulator-1877874 rev-parse HEAD"
     },
     "nvramArrangement": {
       "arrangement": 21,
