@@ -554,20 +554,20 @@ public enum SasMeterCode : ushort
     /// <summary>lp50 Validation Type 0x60 (quantity)</summary>
     Lp50JackpotHandpayNoReceipt_Qty = 0xD3,
 
-    Lp50CashableTicketReedem_Cents = 0xD4,
+    Lp50CashableTicketRedeem_Cents = 0xD4,
 
     /// <summary>lp50 Validation Type 0x80 (quantity)</summary>
-    Lp50CashableTicketReedem_Qty = 0xD5,
+    Lp50CashableTicketRedeem_Qty = 0xD5,
 
-    Lp50RestrictedPromotionalTicketReedem_Cents = 0xD6,
+    Lp50RestrictedPromotionalTicketRedeem_Cents = 0xD6,
 
     /// <summary>lp50 Validation Type 0x81 (quantity)</summary>
-    Lp50RestrictedPromotionalTicketReedem_Qty = 0xD7,
+    Lp50RestrictedPromotionalTicketRedeem_Qty = 0xD7,
 
-    Lp50NonRestrictedPromotionalTicketReedem_Cents = 0xD8,
+    Lp50NonRestrictedPromotionalTicketRedeem_Cents = 0xD8,
 
     /// <summary>lp50 Validation Type 0x82 (quantity)</summary>
-    Lp50NonRestrictedPromotionalTicketReedem_Qty = 0xD9,
+    Lp50NonRestrictedPromotionalTicketRedeem_Qty = 0xD9,
 
     /// <summary>Regular cashable keyed-on funds (credits)</summary>
     RegularCashableKeyedOnFunds = 0xFA,

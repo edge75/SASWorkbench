@@ -80,16 +80,18 @@ expected.
 
 The demo EGM runs in another process and the SAS link is carried over a TCP socket.
 
-1. Check the pinned libsas revision, because EGM behaviour changes underneath a passing suite if
-   it moves. The demo is built from a clone of libsas held at the pin, `C:\work\libsas-<version>`,
-   never from `C:\Progetti\libsas`, which other work moves between branches:
+1. Check the pinned revisions, because EGM behaviour changes underneath a passing suite if they
+   move. The demo is built from clones held at the pin, never from `C:\Progetti\libsas` or
+   `C:\Progetti\QSP`, which other work moves between branches:
 
    ```
-   git -C C:/work/libsas-5.4.6.26 rev-parse HEAD
+   git -C C:/work/libsas-6.1.0.13 rev-parse HEAD
+   git -C C:/work/qsp-02ba5502 rev-parse HEAD
    ```
 
-   It must equal the commit in `fixtures/pinned-versions.json`
-   (`6fd70aa7846718e8d9bfd8240b7aee7b067470c2`, tag `v5.4.6.26`), and the clone must be clean.
+   They must equal the commits in `fixtures/pinned-versions.json` (libsas
+   `679987deb3291a59c78372dd253bc736937d2101`, tag `v6.1.0.13`; QSP
+   `02ba5502c04adcc210f8f167e530903540d7c2b6`, tag `v2.3.8.15`), and the clones must be clean.
    When libsas moves ahead, clone the new tag beside it, point the preset's
    `FETCHCONTENT_SOURCE_DIR_SAS` at the new clone, re-pin, and run
    `python tools/protogen/protogen.py --libsas C:/work/libsas-<version> --check`.
@@ -100,15 +102,17 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    held at the pinned tag, so the shared checkout at `C:\Progetti\QSP_DemoOpenGL` is never moved:
 
    ```
-   git clone --branch v2.0.4.37 https://github.com/quixantplc/QSP_DemoOpenGL C:\work\QSP_DemoOpenGL-2.0.4.37
-   cd C:\work\QSP_DemoOpenGL-2.0.4.37
-   cmake --preset SasWorkbenchM0
-   cmake --build --preset SasWorkbenchM0
+   git clone --branch v2.0.4.51 https://github.com/quixantplc/QSP_DemoOpenGL C:\work\QSP_DemoOpenGL-2.0.4.51
+   cd C:\work\QSP_DemoOpenGL-2.0.4.51
+   cmake --preset SasWorkbenchPin
+   cmake --build --preset SasWorkbenchPin
    ```
 
-   The demo v2.0.4.37 declares QSP v2.3.6.34, which declares libsas v5.4.6.16 (the preset builds the pinned v5.4.6.26 instead) and QPM2 v9.0.0.14,
-   so the preset overrides only libsas, with `FETCHCONTENT_SOURCE_DIR_SAS` pointing at the clone of
-   step 1. The demo runs from `bin\SasWorkbenchM0\x64`.
+   The demo v2.0.4.51 declares QSP v2.3.8.7, so the preset points `FETCHCONTENT_SOURCE_DIR_QSP` at
+   the QSP clone of step 1. QSP v2.3.8.15 declares libsas v6.1.0.13 and QPM2 v9.0.0.45; the preset
+   still points `FETCHCONTENT_SOURCE_DIR_SAS` at the libsas clone, and fetches QPM2 as declared.
+   `SASWB_QPM_SIMULATOR_ROOT` points at `C:\Progetti\qpm_simulator`, whose ticket encoder, barcode
+   and wallet the substituted printer compiles in. The demo runs from `bin\SasWorkbenchPin\x64`.
    It must be built **Release**. A Debug build of the platform needs the `DEMO` licence feature on
    top of `SAS`, and the key in this machine's secure storage carries `SAS` only — built Debug the
    machine raises a licence lockup and takes no money (BLOCKERS.md Trap D).
@@ -117,54 +121,34 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    source overrides, so the preset sets `QX_SOURCE_ONLY` to `ON`. Check that configure prints
    `libsas built with VALIDATION_DEBUG`, `the simulated printer files its tickets in the wallet`
    and `the demo's configuration turns on Sas.AccountingDenomination.Enable`; without all three it
-   is not this project's build. QPM2 is fetched as QSP declares it, and its acceptor reads
-   tickets, so the preset does not override it.
+   is not this project's build.
 
-3. Restore the memory the machine needs. Fresh NVRAM has no printer protocol and no validation
-   style, so no ticket prints and no note is accepted:
+3. Give the demo a private memory. QSP v2.3.8.15 writes memory revision 21, and the committed
+   fixtures in `fixtures/nvram/` are layout 19 for the earlier pin: on them the machine raises
+   `Memory Error`, polls at address 0 and never opens the SAS link. The pin was measured on a
+   revision-21 memory configured by hand at the audit menu and kept outside the repository:
+   asset number 12345, AFT and legacy bonus on, cash-out to the host disabled, and every channel
+   on port 1 at address 10 (`0A`). Copy it into a private `PROGRAMDATA` for each run, and set
+   `SASWB_QXCOM_ENDPOINT__DEV_TTYS2` so the demo dials the host:
 
    ```
-   sasctl nvram restore --fixture fixtures/nvram/golden.nvram.gz
+   $env:PROGRAMDATA = 'C:\work\pd-run'
+   $env:SASWB_QXCOM_ENDPOINT__DEV_TTYS2 = '127.0.0.1:9761'
    ```
 
-   Use `secure-enhanced.nvram.gz` instead for the redemption cases. Both fixtures are layout 19,
-   which QSP 2.3.6.34 writes, as QSP 2.3.6.32 did. On memory of any other layout the machine raises `Memory Error`,
-   polls at address 0 and never opens the SAS link, so every run reports that no machine
-   connected; only an attendant clearing the memory from the audit menu stamps layout 19. The
-   arrangement-7 and layout-15 fixtures in `fixtures/nvram/arrangement-7` and
-   `fixtures/nvram/arrangement-15` cannot be restored onto this build; the layout-15 ones are for
-   a demo built with QSP v2.3.6.1 (preset `SasWorkbenchM0`).
-
-   A layout-19 memory made by hand needs one more step: after the attendant NVRAM reset the demo
-   raises vendor condition 1 (licence key, "Custom Condition 1" on screen), which keeps the note
-   acceptor off until it is cleared on the Licence Key audit page.
-
-   Four things about the layout-19 fixtures change what a run sees:
-   - Their accounting denomination is five cents, and their games are at 5, 10, 50 and 100 cents,
-     which five cents divides. QSP applies the unit only with `Sas.AccountingDenomination.Enable`
-     on, which the preset's build step turns on; built any other way, the machine reports in cents.
-     Long poll `1F` must answer denomination code `$02`. `sasctl nvram denomination` writes another
-     unit into a fixture.
-   - The secure-enhanced machine keeps its acceptor off (`Validation ID Not Configured`) until a
-     host sets its validation identifier with `$4C`. The ticket-in cases send one themselves, only
-     to a machine that reports secure enhanced validation.
-   - The machine sets no serial number, so `$54` answers with an empty one.
-   - Their games are switched on with `sasctl nvram games enable`. Saved by hand they were all off,
-     because QSP 2.3.6.32 started a newly chosen denomination switched off (2.3.6.34 starts it on), and long poll 56 listed no game.
-     `sasctl nvram games` lists each game's denominations and whether they are on.
-
-   The platform and `C:\ProgramData\quixant\launchpad\nvram.bin` are shared by every Launchpad
-   player on the machine, whatever engine it is built with. Before restoring memory or starting the
-   demo, make sure no other player or Launchpad service holds them; a second platform refuses to
-   start with `qspStart() error Platform already running`. Close the peripheral simulator's window
-   too: it rewrites the peripheral masks on every frame, so the run refuses the peripheral stimulus.
+   Never restore a fixture or a copy into `C:\ProgramData\quixant\launchpad\nvram.bin`: that file
+   and the platform are shared by every Launchpad player on the machine, whatever engine it is
+   built with. Before starting the demo, make sure no other player or Launchpad service holds the
+   platform; a second one refuses to start with `qspStart() error Platform already running`.
+   Close the peripheral simulator's window too: it rewrites the peripheral masks on every frame,
+   so the run refuses the peripheral stimulus.
 
 4. Start the machine, which dials the host and keeps retrying, then point the host at it:
 
    ```
-   cd C:\work\QSP_DemoOpenGL-2.0.4.37\bin\SasWorkbenchM0\x64
+   cd C:\work\QSP_DemoOpenGL-2.0.4.51\bin\SasWorkbenchPin\x64
    OpenGL_Game.exe
-   sasctl run tests/regression --tcp 127.0.0.1:9760 --address 01 --stimulus qpm --egm-resources C:\work\QSP_DemoOpenGL-2.0.4.37\bin\SasWorkbenchM0\x64\Resources
+   sasctl run tests/regression --tcp 127.0.0.1:9760 --address 0A --stimulus qpm --qpm-shm $env:PROGRAMDATA\shared_memory\lsm_QpmSharedMemory.shm --egm-resources .\Resources --egm-exe .\OpenGL_Game.exe --wait-for-machine 90s
    ```
 
    `tools\qxcom-tcp\run-m0.ps1` is the M0 wire proof: it runs its own throwaway host on the same
