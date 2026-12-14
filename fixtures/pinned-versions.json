@@ -3,54 +3,51 @@
   "pinned": {
     "libsas": {
       "repository": "https://github.com/quixantplc/libsas",
-      "commit": "6fd70aa7846718e8d9bfd8240b7aee7b067470c2",
+      "commit": "679987deb3291a59c78372dd253bc736937d2101",
       "branch": "main",
-      "describedAs": "tag v5.4.6.26",
-      "pinnedOn": "2026-11-28",
-      "measured": "Measured on 2026-11-28 against the demo v2.0.4.37 built with QSP v2.3.6.34 and QPM2 v9.0.0.14, on the shared ProgramData memory restored before each run and qpm_storage.bin 6183DE07, on a demo started seconds before each run, with no --egm-exe or --egm-bet-credits so the same cases run as at v5.4.6.16. With the layout-19 golden memory the regression tree gave 19 pass, 17 fail, 14 skip, and with the secure-enhanced memory 12 pass, 21 fail, 17 skip, both the same verdict in every case as v5.4.6.16. The 13 hand pay cases gave 7 pass, 0 fail, 6 skip on both memories, case for case as before. The M7 tree has grown since v5.4.6.16 was measured, and every case it ran then kept its verdict except 10.2.5, which now passes after its order fix. On golden it gave 37 pass, 8 fail, 136 skip: the eight failures are cases that were skipped then, 10.3.11 to 10.3.14 (the printed ticket carries no location or address) and 10.7.10, 10.7.11, 10.7.13 and 10.7.14 (golden memory takes no ticket in). On secure-enhanced the whole tree gave 36 pass, 10 fail, 128 skip, 7 errors, because 10.5.1, also skipped then, clears the validation identifier with $7B, gets no $3F and leaves the machine unable to print or redeem, so the sixteen ticket cases after it fail or error; without 10.5.1 chapter 10 gave 22 pass, 0 fail, 49 skip. None of the libsas changes since v5.4.6.16 touch the long polls these cases use.",
-      "howItIsHeld": "QSP v2.3.6.34 declares libsas as FetchContent 'sas' at v5.4.6.16, and that declaration is not ours to edit. The presets SasWorkbenchM0 and SasWorkbenchM0-Scripted in the demo clone at C:/work/QSP_DemoOpenGL-2.0.4.37 override it with FETCHCONTENT_SOURCE_DIR_SAS, pointing the build at a clone held at this commit, C:/work/libsas-5.4.6.26, because the checkout at C:/Progetti/libsas is moved between branches by other work.",
-      "verify": "git -C C:/work/libsas-5.4.6.26 rev-parse HEAD"
+      "describedAs": "tag v6.1.0.13",
+      "pinnedOn": "2026-12-13",
+      "measured": "Measured on 2026-12-13 against the demo v2.0.4.51 built with QSP v2.3.8.15 and QPM2 v9.0.0.45, on a private copy of a hand-configured revision-21 memory, because no revision-21 reference memory exists yet. The regression tree gave 13 pass, 21 fail, 14 skip and 2 errors, and the M7 tree 136 pass, 32 fail (3 labelled a finding), 460 skip and 5 errors. Neither compares with the 19 pass, 17 fail, 14 skip measured at v5.4.6.26 on the layout-19 golden memory: nearly every failure follows from how this memory is configured, with asset 12345 instead of 1, accounting in cents (code $01) instead of five cents, two games with progressive group 1, every channel on port 1, no ticket printing or ticket in, and a hand pay left pending by an earlier case. Only 16.24 and 16.33 (the lock status), 3.6 (no chirp after a power cycle) and 5.16 (the host's date not applied) may come from the pin, and they are to be measured again on a revision-21 memory configured like the golden one. The libsas changes since v5.4.6.26 alter when long polls $09, $2D, $74 and $86 are answered and rename meters $D4 to $D9.",
+      "howItIsHeld": "QSP v2.3.8.15 declares libsas as FetchContent 'sas' at v6.1.0.13 itself. The preset SasWorkbenchPin in the demo clone at C:/work/QSP_DemoOpenGL-2.0.4.51 still points FETCHCONTENT_SOURCE_DIR_SAS at a clone held at this commit, C:/work/libsas-6.1.0.13, so the build never uses the checkout at C:/Progetti/libsas, which other work moves between branches.",
+      "verify": "git -C C:/work/libsas-6.1.0.13 rev-parse HEAD"
     },
     "qsp": {
       "repository": "https://github.com/quixantplc/QSP",
-      "tag": "v2.3.6.34",
-      "commit": "e0c711ee007b4d92b38752b0b82fd342387bd086",
-      "pinnedOn": "2026-11-06",
-      "howItIsHeld": "Declared by the demo v2.0.4.37 and fetched as released, so the preset does not override it.",
-      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.37/out/build/SasWorkbenchM0/_deps/qsp-src rev-parse HEAD"
+      "tag": "v2.3.8.15",
+      "commit": "02ba5502c04adcc210f8f167e530903540d7c2b6",
+      "pinnedOn": "2026-12-13",
+      "howItIsHeld": "The demo v2.0.4.51 declares QSP v2.3.8.7, so the preset SasWorkbenchPin overrides it with FETCHCONTENT_SOURCE_DIR_QSP, pointing at a worktree held at this commit, C:/work/qsp-02ba5502.",
+      "verify": "git -C C:/work/qsp-02ba5502 rev-parse HEAD"
     },
     "demo": {
       "repository": "https://github.com/quixantplc/QSP_DemoOpenGL",
-      "tag": "v2.0.4.37",
-      "commit": "f995723c663b725529090fa84edc17e8250649f5",
-      "pinnedOn": "2026-11-06",
-      "howItIsHeld": "A separate clone at C:/work/QSP_DemoOpenGL-2.0.4.37, so the shared checkout at C:/Progetti/QSP_DemoOpenGL is never moved. The gitignored preset SasWorkbenchM0 lives in that clone and builds into bin/SasWorkbenchM0.",
-      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.37 rev-parse HEAD"
+      "tag": "v2.0.4.51",
+      "commit": "bf2009a81c09cceed89e08cabf634e6fc82c8110",
+      "pinnedOn": "2026-12-13",
+      "howItIsHeld": "A separate clone at C:/work/QSP_DemoOpenGL-2.0.4.51, so the shared checkout at C:/Progetti/QSP_DemoOpenGL is never moved. The gitignored preset SasWorkbenchPin lives in that clone and builds into bin/SasWorkbenchPin.",
+      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.51 rev-parse HEAD"
     },
     "qpm2": {
       "repository": "https://github.com/quixantplc/QPM2",
-      "tag": "v9.0.0.14",
-      "commit": "c10f931103c45a0156a469be9370234bc7beda7f",
-      "pinnedOn": "2026-11-06",
-      "howItIsHeld": "Declared by QSP v2.3.6.34 and fetched as released. Its simulated acceptor reports tickets, so the preset does not override it.",
-      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.37/out/build/SasWorkbenchM0/_deps/qpm-src rev-parse HEAD"
+      "tag": "v9.0.0.45",
+      "commit": "594474e848689d873602c8f91ded0d6cfe8b04c7",
+      "pinnedOn": "2026-12-13",
+      "howItIsHeld": "Declared by QSP v2.3.8.15 and fetched as released, so the preset does not override it.",
+      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.51/out/build/SasWorkbenchPin/_deps/qpm-src rev-parse HEAD"
     },
     "qpmSimulator": {
       "repository": "https://github.com/quixantplc/qpm_simulator",
-      "tag": "v2.0.0.5",
-      "commit": "58d0fd0a23dd5b25e89828a3af4efe82951f6e46",
+      "tag": "v2.0.0.11-1-g1877874",
+      "commit": "1877874b8541c57a59ef4c33ddde37e47282ff99",
       "branch": "main",
-      "pinnedOn": "2026-10-17",
-      "howItIsHeld": "The version QSP v2.3.6.34 declares. SASWB_QPM_SIMULATOR_ROOT in the M0 preset points at the checkout at C:/Progetti/qpm_simulator, whose ticket encoder and wallet the substituted printer compiles in.",
+      "pinnedOn": "2026-12-13",
+      "howItIsHeld": "QSP v2.3.8.15 declares v2.0.0.10. SASWB_QPM_SIMULATOR_ROOT in the preset points at the checkout at C:/Progetti/qpm_simulator, whose ticket encoder, barcode and wallet the substituted printer compiles in.",
       "verify": "git -C C:/Progetti/qpm_simulator rev-parse HEAD"
     },
     "nvramArrangement": {
-      "arrangement": 19,
-      "fixtures": [
-        "fixtures/nvram/golden.nvram.gz",
-        "fixtures/nvram/secure-enhanced.nvram.gz"
-      ],
-      "note": "QSP 2.3.6.34 writes NVRAM layout 19, as QSP 2.3.6.32 (pull request 815) did, and reads the same fixtures. The committed fixtures were configured by hand on 2026-11-05: an attendant NVRAM reset, then maker QX, address 1 on channel 1, asset 1, note acceptor 102, printer 101, standard validation, no ticket-in, and game denominations of 5, 10, 50 and 100 cents. After a reset the demo raises vendor condition 1 (licence key, 'Custom Condition 1') itself, which keeps the bill acceptor off, so it was cleared on the Licence Key audit page before saving. The accounting denomination of five cents was written with 'sasctl nvram denomination 0.05', and the secure-enhanced memory was written from the golden one. The configuration block is still at 0x000A00, and the host-link block moved from 0x00FF1E to 0x00FF22. The machine reported code $02 on long poll 1F. That build gives a newly chosen denomination its own enable record, switched off, so every game was saved disabled; 'sasctl nvram games enable' switched on each denomination the five-cent unit divides, and the memory as saved by hand is kept in fixtures/nvram/arrangement-19-as-saved. The game records sit at 0x01034E, 0x954 apart, measured on the simulator only. The layout-15 fixtures for a QSP v2.3.6.1 demo are kept in fixtures/nvram/arrangement-15, and the arrangement-7 ones in fixtures/nvram/arrangement-7."
+      "arrangement": 21,
+      "fixtures": [],
+      "note": "QSP v2.3.8.15 writes NVRAM revision 21 and does not read the layout-19 fixtures, which stay with the earlier pin. No revision-21 fixture is committed yet: the measurement used a hand-configured revision-21 memory kept outside the repository, with asset 12345, AFT on, every channel on port 1 and address 10 ($0A), under a private ProgramData and never restored into the shared nvram.bin. A revision-21 reference memory configured like the golden one is planned."
     }
   }
 }
