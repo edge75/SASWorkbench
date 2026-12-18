@@ -1160,8 +1160,10 @@ battery, period meters and their clear, the credit-meter key, restricted tickets
 game, game recall and a busy machine. Appendix C lists the capabilities. For a power cycle the console asks the person to cut the machine's power, restore it
 and wait until it has booted: confirm only then. A memory fault prompt adds a line that starts with
 `How:`: it says how to cause the fault and, for the faults a QSP machine never raises, to answer `N`.
-On a QSP machine, `cmos-lost` ($32) is caused by dumping the NVRAM with nvman,
-changing one byte of the dump by hand and writing it back with nvman before the game starts; this loses the meters.
+On a QSP machine, `cmos-lost` is caused by writing an NVRAM image of zeros with nvman while the
+game is closed, then resetting the NVRAM in the audit menu and setting the SAS address again.
+Changing one byte is not enough, because the machine restores it from its other copy. The machine
+then reports `$3A`, never `$32`, so a case that waits for `$32` is answered `N`.
 
 Door and button actions that follow one another in a script are asked together: one prompt lists
 every action, numbered in order, and one confirmation covers them all.

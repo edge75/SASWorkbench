@@ -733,17 +733,18 @@ public sealed record MemoryFaultStep(SourceLocation Location, MemoryFaultKind Ki
         _ => "memory fault: clear it at the machine, as the operator does",
     };
 
-    // What QSP can raise is read from its source: $32 only for memory with no valid copy at
-    // power-up, $36 when the program changes, $3A after an NVRAM reset, never the others.
+    // Measured on an IQ-2 (17/12/2026): lost memory keeps the SAS link closed, so $32 never arrives
+    // and the NVRAM reset reports $3A; $36 when the program changes, never the others.
     public override string Guidance => Kind switch
     {
         MemoryFaultKind.CmosRecovered =>
             "How: the machine must find a memory error at power-up and recover the meters. "
             + "A QSP machine never raises $31: answer N.",
         MemoryFaultKind.CmosLost =>
-            "How: on a QSP machine, with the game closed, dump the NVRAM with nvman, change one byte "
-            + "of the dump by hand, write it back with nvman, then start the game and confirm once it "
-            + "has booted. This loses the meters: answer N to keep them.",
+            "How: on a QSP machine, with the game closed, write an NVRAM image of zeros with nvman "
+            + "(one changed byte is restored from the other copy), start the game, reset the NVRAM in "
+            + "the audit menu, set the SAS address again, then confirm. The machine then reports $3A, "
+            + "never $32: answer N when the case waits for $32.",
         MemoryFaultKind.CmosBadDevice => "How: a failing memory device. A QSP machine never raises $33: answer N.",
         MemoryFaultKind.EepromData => "How: corrupted EEPROM data. A QSP machine never raises $34: answer N.",
         MemoryFaultKind.EepromBadDevice => "How: a failing EEPROM. A QSP machine never raises $35: answer N.",
@@ -757,8 +758,8 @@ public sealed record MemoryFaultStep(SourceLocation Location, MemoryFaultKind Ki
         MemoryFaultKind.PartitionedEpromBadChecksum =>
             "How: a program partition whose checksum fails. A QSP machine never raises $39: answer N.",
         MemoryFaultKind.AtStartUp =>
-            "How: with the game closed, corrupt the NVRAM as for a lost-meters fault, then start the game and confirm once "
-            + "it has booted. Do not set the address again until the case asks for it.",
+            "How: with the game closed, write an NVRAM image of zeros with nvman, then start the game "
+            + "and confirm once it shows Memory Error. Do not set the address again until the case asks for it.",
         _ => "How: on a QSP machine, the NVRAM reset in the audit menu, which clears the meters; "
              + "set the SAS address again if it was lost, then confirm.",
     };

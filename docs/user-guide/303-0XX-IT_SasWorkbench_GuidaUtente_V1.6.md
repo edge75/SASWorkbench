@@ -1193,9 +1193,11 @@ restricted, il gioco su un gioco scelto, il richiamo di una partita e una macchi
 L'Appendice C elenca le capacità. Per un power cycle la console chiede alla persona di togliere l'alimentazione alla
 macchina, ridarla e aspettare che abbia finito di avviarsi: conferma solo a quel punto. Il prompt di un guasto di memoria
 aggiunge una riga che comincia con `How:`: dice come provocare il guasto e, per i guasti che una
-macchina QSP non alza mai, di rispondere `N`. Su una macchina QSP, `cmos-lost` ($32) si provoca
-facendo il dump della NVRAM con nvman, cambiando a mano un byte del dump e
-riscrivendolo con nvman prima che il gioco si avvii; così si perdono i meter.
+macchina QSP non alza mai, di rispondere `N`. Su una macchina QSP, `cmos-lost` si provoca
+scrivendo con nvman un'immagine di NVRAM tutta a zero a gioco chiuso, poi facendo il reset della
+NVRAM dal menu audit e reimpostando l'indirizzo SAS. Cambiare un solo byte non basta, perché la
+macchina lo ripristina dall'altra copia. La macchina segnala poi `$3A`, mai `$32`, quindi a un caso
+che aspetta `$32` si risponde `N`.
 
 Le azioni su porte e pulsanti che si seguono in uno script vengono chieste insieme: un solo prompt
 elenca ogni azione, numerata in ordine, e una sola conferma le copre tutte.
