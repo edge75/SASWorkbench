@@ -5,10 +5,8 @@
 # a required meter the machine has no use for is answered as zero with a real width, and one that
 # is merely defined is answered with a width of zero.
 #
-# That second rule is where the machine library parts company with the document. Read in
-# libsas/src/lp.cpp, its selected-meter handler skips any code it does not keep - and the slot door
-# and power-loss counts by design - leaving no entry at all rather than an entry of width zero. Our
-# software machine copies that, so 6.6.1 to 6.6.4 fail against both, and carry @finding.
+# Since libsas 6.1.0.8 the machine library lists a code it does not keep with width zero, as the
+# document asks; the software machine follows it (passing on the demo since 13/12/2026).
 #
 # The document picked unassigned codes for 6.6.3 and 6.6.4 and said to move them if they were ever
 # assigned. Most of them were, by the revision this build follows, so these cases use 00DA onward,
@@ -78,11 +76,8 @@ test "6.5 a required meter the machine does not use reads zero" {
   note "001D stands in for whichever required meter this machine does not use; on a machine with a progressive, take one from the manufacturer's list instead."
 }
 
-# @finding: no entry for 9F at all, not one of width zero. The library skips any code it does not
-# keep (libsas 6.1.0.6 lp.cpp:4309-4312, isValidMeter); 9F was not yet assigned when the document
-# was written, so the case is right. Seen on the demo on 10/12/2026.
 test "6.6.1 a defined meter the machine does not keep has width zero" {
-  tag @egm-test-scripts @chapter-6 @wire-only @finding
+  tag @egm-test-scripts @chapter-6 @wire-only
   requires decoder.lp6F, decoder.lpAF
 
   host connect loopback address 01
@@ -97,9 +92,8 @@ test "6.6.1 a defined meter the machine does not keep has width zero" {
   host expect field meters[0].size == 0
 }
 
-# @finding: as 6.6.1; the kept meter is answered and the unkept one left out. Seen on the demo on 10/12/2026.
 test "6.6.2 a kept and an unkept meter in alternation" {
-  tag @egm-test-scripts @chapter-6 @wire-only @finding
+  tag @egm-test-scripts @chapter-6 @wire-only
   requires decoder.lp6F, decoder.lpAF
 
   host connect loopback address 01
@@ -120,9 +114,8 @@ test "6.6.2 a kept and an unkept meter in alternation" {
   host expect field meters[0].size >= 1
 }
 
-# @finding: as 6.6.1; the reply holds no entries. The document moved its codes on if assigned, as here.
 test "6.6.3 twelve meters, none of them kept" {
-  tag @egm-test-scripts @chapter-6 @wire-only @finding
+  tag @egm-test-scripts @chapter-6 @wire-only
   requires decoder.lp6F, decoder.lpAF
 
   host connect loopback address 01
@@ -137,9 +130,8 @@ test "6.6.3 twelve meters, none of them kept" {
   host expect field meters[11].size == 0
 }
 
-# @finding: as 6.6.3.
 test "6.6.4 thirteen meters, none of them kept" {
-  tag @egm-test-scripts @chapter-6 @wire-only @finding
+  tag @egm-test-scripts @chapter-6 @wire-only
   requires decoder.lp6F, decoder.lpAF
 
   host connect loopback address 01

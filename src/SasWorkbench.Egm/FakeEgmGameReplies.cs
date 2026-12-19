@@ -194,7 +194,7 @@ public sealed partial class FakeEgm
 
     /// <summary>
     /// Long polls $6F and $AF for a game or, behind the preamble, for game zero at a denomination: a game past the
-    /// last is silent, and a meter the library does not keep per game or per denomination is left out (lp.cpp:4274).
+    /// last is silent, and a meter the library does not keep per game or per denomination is listed with width zero (libsas 6.1.0.8).
     /// </summary>
     /// <returns>The values, <see cref="NoAnswer"/> for silence, or null values and a preamble error code.</returns>
     private (Dictionary<string, object>? Values, byte Error) TableSelectedMeters(ReadOnlySpan<byte> request, bool preamble, byte denomination)
@@ -216,11 +216,9 @@ public sealed partial class FakeEgm
         for (int i = 0; i < codes; i++)
         {
             ushort code = (ushort)(request[5 + (i * 2)] | (request[6 + (i * 2)] << 8));
-            if (!IsReportableMeter(code) || (game > 0 && !IsMultigameMeter(code)) || (preamble && !IsMultidenomMeter(code)))
-                continue;
-
-            long value = ReadGameMeter(game, denomination, code);
-            int size = WidthOf(code, value);
+            bool kept = IsReportableMeter(code) && !(game > 0 && !IsMultigameMeter(code)) && !(preamble && !IsMultidenomMeter(code));
+            long value = kept ? ReadGameMeter(game, denomination, code) : 0;
+            int size = kept ? WidthOf(code, value) : 0;
             values[$"meters[{entries}].code"] = code;
             values[$"meters[{entries}].size"] = size;
             values[$"meters[{entries}].value"] = value;

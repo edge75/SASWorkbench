@@ -406,11 +406,11 @@ public class FakeEgmTests
 
     /// <summary>
     /// The door and power counts are excluded from the selected-meter polls by the machine, so a
-    /// request for one comes back with the other meters and no entry for it - not with a zero,
-    /// which a host would read as a door that has never opened.
+    /// request for one comes back with an entry of width zero and no value - not with a zero,
+    /// which a host would read as a door that has never opened (libsas 6.1.0.8, SAS p. 7-24).
     /// </summary>
     [Fact]
-    public void A_meter_the_selected_polls_exclude_is_left_out_of_the_answer()
+    public void A_meter_the_selected_polls_exclude_is_listed_with_width_zero()
     {
         using var rig = new Rig();
 
@@ -420,9 +420,11 @@ public class FakeEgmTests
         SasDecoded decoded = SasMessageDecoder.DecodeResponse(SasLayouts.For(0x6F)!, result.Frame);
 
         Assert.True(decoded.Succeeded, decoded.Failure);
-        Assert.Equal(2, decoded.Number("meters.count"));
+        Assert.Equal(3, decoded.Number("meters.count"));
         Assert.Equal(0x0000, decoded.Number("meters[0].code"));
-        Assert.Equal(0x000B, decoded.Number("meters[1].code"));
+        Assert.Equal(0x00C0, decoded.Number("meters[1].code"));
+        Assert.Equal(0, decoded.Number("meters[1].size"));
+        Assert.Equal(0x000B, decoded.Number("meters[2].code"));
     }
 
     /// <summary>

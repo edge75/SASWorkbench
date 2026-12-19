@@ -43,10 +43,10 @@ public sealed partial class FakeEgm
     private bool _singleGameStatus = true;
 
     /// <summary>
-    /// Long poll $09: game zero and a game the machine does not have are refused (lp.cpp:523); otherwise the status
+    /// Long poll $09: game zero and a game the machine does not have are not applied (lp.cpp:523); otherwise the status
     /// is set and the platform switches every denomination of the game for the host (QSP SasNetwork_Callbacks.hpp:559).
     /// </summary>
-    /// <returns>False when the library refuses it.</returns>
+    /// <returns>False for an invalid game: a bare poll is then ignored, and the preamble answers its error.</returns>
     private bool ApplyEnableDisableGame(ReadOnlySpan<byte> frame, byte denomination = 0)
     {
         if (frame.Length < 5)

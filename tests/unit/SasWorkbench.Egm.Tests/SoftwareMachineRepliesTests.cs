@@ -114,11 +114,13 @@ public class SoftwareMachineRepliesTests
     {
         // Level zero is refused by the library's own handler (lp.cpp:7878); every other refusal is
         // reserved for this fixture's own gaps, and there are none among the commands it has layouts for.
-        // Game zero is refused by $09 as well (lp.cpp:523).
-        byte[] refused = [0x80, 0x09];
+        byte[] refused = [0x80];
         byte[] silent =
         [
             0x4C, 0x4D, 0xB2,
+
+            // Game zero is ignored by $09 since libsas 6.1.0.10, not refused.
+            0x09,
 
             // A multiple-level broadcast with no length byte is never framed by the receiver.
             0x86,
