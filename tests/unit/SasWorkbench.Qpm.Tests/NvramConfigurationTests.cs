@@ -31,9 +31,24 @@ public class NvramConfigurationTests
     /// five-cent accounting denomination, which also makes the second bank a copy of the first.
     /// </remarks>
     [Fact]
-    public void TheCommittedGoldenMemoryIsTheMachineConfiguredByHandInLayoutNineteen()
+    public void TheLayoutNineteenGoldenMemoryIsTheMachineConfiguredByHand()
     {
-        AssertConfiguredByHand(NvramFixture.Configuration(CurrentFixture("golden")), 19u);
+        AssertConfiguredByHand(NvramFixture.Configuration(FixtureIn("arrangement-19", "golden")), 19u);
+    }
+
+    /// <summary>
+    /// The memory a person configured by hand on QSP v2.3.8.19, which writes revision 21.
+    /// </summary>
+    /// <remarks>
+    /// Cleared and configured through the machine's menu on 2026-12-19 to match the layout-19 one, at
+    /// five cents with the licence-key condition cleared; the machine then reported address 01, asset
+    /// number 1, standard validation and one enabled game over the link. The offsets were found by
+    /// comparing it with a second revision-21 memory configured at address 0A and asset number 12345.
+    /// </remarks>
+    [Fact]
+    public void TheCommittedGoldenMemoryIsTheMachineConfiguredByHandInRevisionTwentyOne()
+    {
+        AssertConfiguredByHand(NvramFixture.Configuration(CurrentFixture("golden")), 21u);
     }
 
     /// <summary>
@@ -79,11 +94,13 @@ public class NvramConfigurationTests
     /// <summary>
     /// A unit is the configuration block's last record and the marks, and nothing else.
     /// </summary>
-    [Fact]
-    public void AnAccountingDenominationChangesOnlyItsRecordAndTheMark()
+    [Theory]
+    [InlineData("arrangement-19", 0x000A00)]
+    [InlineData("", 0x000A40)]
+    public void AnAccountingDenominationChangesOnlyItsRecordAndTheMark(string folder, int configuration)
     {
-        const int record = 0x000A00 + 0x1F0;
-        byte[] before = MemoryAt(CurrentFixture("golden"));
+        int record = configuration + 0x1F0;
+        byte[] before = MemoryAt(FixtureIn(folder, "golden"));
         byte[] after = NvramConfiguration.WithAccountingDenomination(before, 10);
 
         int[] changed =
@@ -141,6 +158,7 @@ public class NvramConfigurationTests
     /// </remarks>
     [Theory]
     [InlineData("")]
+    [InlineData("arrangement-19")]
     [InlineData("arrangement-15")]
     public void TheCommittedSecureEnhancedMemoryIsWrittenFromTheGoldenOne(string folder)
     {
@@ -164,11 +182,12 @@ public class NvramConfigurationTests
     /// <remarks>
     /// Compared within the bank that is read, since the write replaces a stale second bank as a
     /// whole and every byte of it differs for that reason alone. The host-link block moved four
-    /// bytes between layouts 15 and 19.
+    /// bytes between layouts 15 and 19, and 0xD8 more in revision 21.
     /// </remarks>
     [Theory]
     [InlineData("arrangement-15", 0x00FF1E)]
-    [InlineData("", 0x00FF22)]
+    [InlineData("arrangement-19", 0x00FF22)]
+    [InlineData("", 0x00FFFA)]
     public void AStyleChangesOnlyTheOptionWordAndTheMark(string folder, int sasNetwork)
     {
         int optionWord = sasNetwork + 0x0C + 0x04;

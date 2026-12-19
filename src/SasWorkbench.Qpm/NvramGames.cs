@@ -12,7 +12,7 @@ public sealed record NvramGameSlot(
     int Game, int Slot, uint DenominationCents, bool MasterEnabled, bool NetworkEnabled);
 
 /// <summary>
-/// Reads and switches on the games' enable records in a memory QSP 2.3.6.32 wrote (layout 19).
+/// Reads and switches on the games' enable records in a memory QSP 2.3.6.32 (layout 19) or v2.3.8.19 (revision 21) wrote.
 /// </summary>
 /// <remarks>
 /// That build keeps one enable record per denomination a game has had, and a denomination chosen in
@@ -21,13 +21,13 @@ public sealed record NvramGameSlot(
 /// </remarks>
 public static class NvramGames
 {
-    /// <summary>Where game 1's denomination slots start, established from the layout-19 fixtures.</summary>
-    public const int FirstGameSlots = 0x01034E;
+    /// <summary>Where game 1's slots start and how far apart games are, per revision, read from memories each wrote.</summary>
+    private static readonly Dictionary<uint, (int FirstGameSlots, int GameStride)> Maps = new()
+    {
+        [19] = (0x01034E, 0x954),
+        [21] = (0x010476, 0xABC),
+    };
 
-    /// <summary>How far each game's records are from the previous game's.</summary>
-    public const int GameStride = 0x954;
-
-    private const uint Layout = 19;
     private const int SlotCount = 8;
     private const int MasksOffset = SlotCount * 4;
     private const int MaxGames = 64;
@@ -35,17 +35,21 @@ public static class NvramGames
     private const ushort NetworkBit = 0x2;
     private const ushort KnownBits = 0x7;
 
+    /// <summary>Where game 1's slots start and the distance between games, in one revision.</summary>
+    /// <exception cref="KeyNotFoundException">That revision's games are not mapped.</exception>
+    public static (int FirstGameSlots, int GameStride) MapFor(uint layout) => Maps[layout];
+
     /// <summary>Every assigned slot of every game, in game and slot order.</summary>
     /// <exception cref="QpmUnavailableException">
-    /// It is not a layout-19 memory, or game 1's records do not hold a game's denominations.
+    /// It is not a memory in a revision whose games are mapped, or game 1's records do not hold a game's denominations.
     /// </exception>
     public static IReadOnlyList<NvramGameSlot> Read(byte[] memory)
     {
-        int bank = CheckedBank(memory);
+        (int bank, uint layout, int first, int stride) = CheckedBank(memory);
         var slots = new List<NvramGameSlot>();
         for (int game = 1; game <= MaxGames; game++)
         {
-            int records = bank + FirstGameSlots + ((game - 1) * GameStride);
+            int records = bank + first + ((game - 1) * stride);
             if (records + MasksOffset + (SlotCount * 2) > bank + NvramConfiguration.BankBytes)
                 break;
 
@@ -55,7 +59,7 @@ public static class NvramGames
                 if (game == 1)
                 {
                     throw new QpmUnavailableException(
-                        $"game 1's records {fault}, so the games are not where revision {Layout} "
+                        $"game 1's records {fault}, so the games are not where revision {layout} "
                         + "puts them. Refusing to write them at a guess");
                 }
 
@@ -90,7 +94,7 @@ public static class NvramGames
     public static byte[] WithGamesEnabled(byte[] memory)
     {
         IReadOnlyList<NvramGameSlot> slots = Read(memory);
-        int bank = NvramConfiguration.SoundBank(memory);
+        (int bank, _, int first, int stride) = CheckedBank(memory);
         uint unit = NvramConfiguration.Read(memory).AccountingDenominationCents;
 
         var written = new byte[NvramConfiguration.MemoryBytes];
@@ -100,7 +104,7 @@ public static class NvramGames
             if (slot.DenominationCents % unit != 0)
                 continue;
 
-            int at = FirstGameSlots + ((slot.Game - 1) * GameStride) + MasksOffset + (slot.Slot * 2);
+            int at = first + ((slot.Game - 1) * stride) + MasksOffset + (slot.Slot * 2);
             ushort mask = (ushort)(Word(written, at) | MasterBit | NetworkBit);
             written[at] = (byte)mask;
             written[at + 1] = (byte)(mask >> 8);
@@ -110,19 +114,19 @@ public static class NvramGames
         return written;
     }
 
-    private static int CheckedBank(byte[] memory)
+    private static (int Bank, uint Layout, int FirstGameSlots, int GameStride) CheckedBank(byte[] memory)
     {
         ArgumentNullException.ThrowIfNull(memory);
         int bank = NvramConfiguration.SoundBank(memory);
         uint version = DoubleWord(memory, bank + 4);
-        if (version != Layout)
+        if (!Maps.TryGetValue(version, out (int FirstGameSlots, int GameStride) map))
         {
             throw new QpmUnavailableException(
                 $"this memory is arranged in revision {version}, and where the games' enable "
-                + $"records sit has only been established for revision {Layout}");
+                + $"records sit has only been established for revision {string.Join(", ", Maps.Keys)}");
         }
 
-        return bank;
+        return (bank, version, map.FirstGameSlots, map.GameStride);
     }
 
     /// <summary>Why a game's records cannot be a game's, or null when they can.</summary>
