@@ -34,7 +34,8 @@ test "9.10 the enabled games at each denomination, asked through the preamble" {
   host poll every 200ms
   host expect link up within 30s
 
-  host send lp B0 data 020156
+  # Five cents, which a machine counting in five-cent units can offer; one cent it cannot enable.
+  host send lp B0 data 020256
   host expect field base_command of lp B0 == 0x56
   host expect field count of lp B0 >= 1
   host expect field games[0].game_number of lp B0 >= 1
