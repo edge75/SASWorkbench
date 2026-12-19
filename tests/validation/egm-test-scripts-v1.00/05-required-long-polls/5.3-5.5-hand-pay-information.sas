@@ -71,7 +71,7 @@ test "5.3.2 a jackpot hand pay with a partial pay" {
 test "5.4.1 a cancelled-credit hand pay with no partial pay" {
   tag @egm-test-scripts @chapter-5 @needs-stimulus
   requires stimulus.handpay, stimulus.handpay.reset, stimulus.settle
-  requires decoder.lp1B
+  requires decoder.lp1B, host.meter_arithmetic
   machine accounting denomination 5c
 
   host connect loopback address 01
@@ -81,14 +81,18 @@ test "5.4.1 a cancelled-credit hand pay with no partial pay" {
   egm settle
   host forget exceptions within 2s
 
+  # Collect cashes out the whole credit meter, and settling leaves what earlier cases put there.
+  host send lp 6F data 0400000C00
+  host remember field meters[0].value as credits
   egm handpay 2000
   host expect exception handpay_is_pending within 10s
 
-  # Cancelled credits are level $80, and the amount is what the player tried to cash out.
+  # Cancelled credits are level $80, and the amount is what the player tried to cash out: the
+  # note's 400 credits at five cents on top of what was already on the meter.
   host send lp 1B
   host expect field progressive_group of lp 1B == 0
   host expect field level of lp 1B == $80
-  host expect field amount of lp 1B == 400
+  host expect field amount of lp 1B == saved.credits + 400
   host expect field partial_pay of lp 1B == 0
 
   egm handpay reset
