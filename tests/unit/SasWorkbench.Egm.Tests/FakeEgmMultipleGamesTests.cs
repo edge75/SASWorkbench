@@ -123,13 +123,15 @@ public sealed class FakeEgmMultipleGamesTests : IDisposable
     }
 
     [Fact]
-    public void A_per_game_meter_poll_leaves_out_a_meter_the_library_keeps_for_the_machine_alone()
+    public void A_per_game_meter_poll_lists_a_machine_only_meter_with_width_zero()
     {
         Start(1, 5);
 
-        // Meter 000C, current credits, is not a multi-game meter.
+        // Meter 000C, current credits, is not a multi-game meter, so it is listed with width zero.
         SasDecoded reply = Ask(0x6F, 0x06, 0x00, 0x01, 0x00, 0x00, 0x0C, 0x00);
-        Assert.Equal(1, reply.Number("meters.count"));
+        Assert.Equal(2, reply.Number("meters.count"));
+        Assert.Equal(0x000C, reply.Number("meters[1].code"));
+        Assert.Equal(0, reply.Number("meters[1].size"));
     }
 
     [Fact]
@@ -142,12 +144,12 @@ public sealed class FakeEgmMultipleGamesTests : IDisposable
     }
 
     [Fact]
-    public void Long_poll_09_refuses_game_zero_and_a_game_past_the_last()
+    public void Long_poll_09_ignores_game_zero_and_a_game_past_the_last()
     {
         Start(1, 5);
 
-        Assert.Equal(LongPollOutcome.Rejected, Host.Execute(0x09, [0x00, 0x00, 0x00]).Outcome);
-        Assert.Equal(LongPollOutcome.Rejected, Host.Execute(0x09, [0x00, 0x03, 0x00]).Outcome);
+        Assert.Equal(LongPollOutcome.Silent, Host.Execute(0x09, [0x00, 0x00, 0x00]).Outcome);
+        Assert.Equal(LongPollOutcome.Silent, Host.Execute(0x09, [0x00, 0x03, 0x00]).Outcome);
     }
 
     [Fact]

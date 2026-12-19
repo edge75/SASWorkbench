@@ -860,10 +860,9 @@ public sealed partial class FakeEgm
     /// supports, each stating its own width, and nothing at all for one it does not.
     /// </summary>
     /// <remarks>
-    /// Meters are answered in the order they were asked for, and an unsupported code is left out
-    /// entirely rather than answered with zero - a host that assumed a fixed number of entries
-    /// would read the next meter's code as this one's value. The door and power counts are refused
-    /// here on purpose and are read with the legacy meters command instead.
+    /// Meters are answered in the order they were asked for, and an unsupported code is listed with
+    /// width zero and no value, so every requested code has an entry. The door and power counts are
+    /// listed the same way on purpose and are read with the legacy meters command instead.
     /// </remarks>
     private Dictionary<string, object>? SelectedMeters(ReadOnlySpan<byte> request)
     {
@@ -890,11 +889,9 @@ public sealed partial class FakeEgm
             ushort code = (ushort)(request[firstCode + (i * 2)]
                                    | (request[firstCode + (i * 2) + 1] << 8));
 
-            if (!IsReportableMeter(code))
-                continue;
-
-            long value = Meters.Read(code);
-            int size = WidthOf(code, value);
+            // A meter it does not keep is still listed, with width zero and no value (libsas 6.1.0.8, SAS p. 7-24).
+            long value = IsReportableMeter(code) ? Meters.Read(code) : 0;
+            int size = IsReportableMeter(code) ? WidthOf(code, value) : 0;
 
             values[$"meters[{entries}].code"] = code;
             values[$"meters[{entries}].size"] = size;

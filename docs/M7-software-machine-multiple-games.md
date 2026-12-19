@@ -104,4 +104,4 @@ None of these loosens an assertion.
 
 | Case | What the library does |
 |---|---|
-| 21.15.1, 21.15.2 | $09 for game zero, or for a game past the last, is refused with the address and bit 7 (`lp.cpp:523`), where the document asks for no answer. |
+| 21.15.1, 21.15.2 | $09 for game zero, or for a game past the last, was refused with the address and bit 7 (`lp.cpp:523`), where the document asks for no answer. Closed on 19/12/2026: libsas 6.1.0.10 ignores it, and so does the software machine. |

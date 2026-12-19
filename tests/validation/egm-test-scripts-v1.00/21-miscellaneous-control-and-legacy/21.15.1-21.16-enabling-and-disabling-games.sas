@@ -10,12 +10,11 @@
 # 21.16 sends the same command wrapped in the multi-denomination preamble ($B0), which names a
 # denomination as well and is answered with a status byte rather than a bare acknowledgement.
 #
-# @finding: 21.15.1 and 21.15.2 - the library refuses $09 for game zero and for a game past the last,
-# with the address and bit 7, rather than leaving it unanswered (lp.cpp:524). Seen on the demo on
-# 10/12/2026.
+# Since libsas 6.1.0.10 the machine library leaves $09 for game zero or a game past the last
+# unanswered, and the software machine follows it (21.15.2 passing on the demo since 13/12/2026).
 
 test "21.15.1 one game is disabled and enabled by long poll 09" {
-  tag @egm-test-scripts @chapter-21 @needs-stimulus @finding
+  tag @egm-test-scripts @chapter-21 @needs-stimulus
   machine games 1c 2c 5c 10c
   requires decoder.lp55, decoder.lp09, stimulus.select_game, stimulus.play, stimulus.bill
 
@@ -40,7 +39,7 @@ test "21.15.1 one game is disabled and enabled by long poll 09" {
 
 # Every game in turn, then every game back again, with the two ends of the range unanswered.
 test "21.15.2 every game is disabled and enabled by long poll 09" {
-  tag @egm-test-scripts @chapter-21 @needs-stimulus @finding
+  tag @egm-test-scripts @chapter-21 @needs-stimulus
   machine games 1c 2c 5c 10c
   requires decoder.lp56, decoder.lp09, machine.multiple_games
 

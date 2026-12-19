@@ -1431,6 +1431,14 @@ public sealed partial class FakeEgm : IDisposable
         switch (layout.Shape)
         {
             case SasResponseShape.Acknowledgement:
+                // $09 for game zero or a game the machine lacks is ignored, not refused (SAS 2.2.2.3, libsas 6.1.0.10).
+                if (command == 0x09)
+                {
+                    if (ApplyEnableDisableGame(frame))
+                        Send(link, [SasSymbol.Data8(link.Address.Value)]);
+                    return;
+                }
+
                 if (!ApplyAcknowledgedCommand(command, frame))
                 {
                     Reject(link);
@@ -1500,9 +1508,6 @@ public sealed partial class FakeEgm : IDisposable
             case 0x06:
             case 0x07:
                 return ApplyAcceptorSwitch(command);
-
-            case 0x09:
-                return ApplyEnableDisableGame(frame);
 
             case 0x03:
             case 0x04:
