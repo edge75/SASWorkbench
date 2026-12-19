@@ -54,8 +54,8 @@
     },
     "nvramArrangement": {
       "arrangement": 21,
-      "fixtures": [],
-      "note": "QSP v2.3.8.19 writes NVRAM revision 21 and does not read the layout-19 fixtures, which stay with the earlier pin. No revision-21 fixture is committed yet: the measurement used a hand-configured revision-21 memory kept outside the repository, with asset 12345, AFT on, every channel on port 1 and address 10 ($0A), under a private ProgramData and never restored into the shared nvram.bin. A revision-21 reference memory configured like the golden one is planned."
+      "fixtures": ["fixtures/nvram/golden.nvram.gz", "fixtures/nvram/secure-enhanced.nvram.gz"],
+      "note": "QSP v2.3.8.19 writes NVRAM revision 21. golden.nvram.gz was configured by hand at the audit menu on 2026-12-19 like the layout-19 one: address 1 ($01), asset number 1, standard validation, a five-cent unit, AFT and legacy bonus on, cash-out to the host disabled, every channel on port 1 and no progressive group; secure-enhanced.nvram.gz is the same machine in secure enhanced validation. Restored into a private ProgramData, never into the shared nvram.bin, the regression tree gave 19 pass, 17 fail, 14 skip and 0 errors, and the M7 tree 143 pass, 23 fail (3 labelled a finding), 467 skip and 0 errors. Against the earlier hand-configured memory, notes, tickets and ticket data now pass; the progressive cases skip for want of a group; 15.9, 15.31, 15.32, 16.28, 4.8, 5.4.1 and 9.10 now fail and are not yet explained. The layout-19 fixtures are kept in fixtures/nvram/arrangement-19 for the earlier pin."
     }
   }
 }

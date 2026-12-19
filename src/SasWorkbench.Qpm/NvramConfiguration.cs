@@ -162,6 +162,8 @@ public static class NvramConfiguration
         new(LayoutVersion: 15, ConfigurationMeters: 0x000A00, SasNetwork: 0x00FF1E),
         // Revision 19 from a memory QSP 2.3.6.32 (pull request 815) wrote on 2026-11-05.
         new(LayoutVersion: 19, ConfigurationMeters: 0x000A00, SasNetwork: 0x00FF22),
+        // Revision 21 from memories QSP v2.3.8.19 wrote on 2026-12-19, configured at two addresses and asset numbers.
+        new(LayoutVersion: 21, ConfigurationMeters: 0x000A40, SasNetwork: 0x00FFFA),
     ];
 
     private const int ConfigurationRequiredOffset = 0x52;

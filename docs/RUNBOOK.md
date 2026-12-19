@@ -129,17 +129,21 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    and `the demo's configuration turns on Sas.AccountingDenomination.Enable`; without all three it
    is not this project's build.
 
-3. Give the demo a private memory. QSP v2.3.8.19 writes memory revision 21, and the committed
-   fixtures in `fixtures/nvram/` are layout 19 for the earlier pin: on them the machine raises
-   `Memory Error`, polls at address 0 and never opens the SAS link. The pin was measured on a
-   revision-21 memory configured by hand at the audit menu and kept outside the repository:
-   asset number 12345, AFT and legacy bonus on, cash-out to the host disabled, and every channel
-   on port 1 at address 10 (`0A`). Copy it into a private `PROGRAMDATA` for each run, and set
+3. Give the demo a private memory. QSP v2.3.8.19 writes memory revision 21, and
+   `fixtures/nvram/golden.nvram.gz` is a revision-21 memory configured by hand at the audit menu:
+   address 1 (`01`), asset number 1, standard validation, a five-cent unit, AFT and legacy bonus
+   on, cash-out to the host disabled and every channel on port 1. `secure-enhanced.nvram.gz` is
+   the same machine in secure enhanced validation. The layout-19 fixtures for the earlier pin are
+   in `fixtures/nvram/arrangement-19/`: on them this pin raises `Memory Error`, polls at address 0
+   and never opens the SAS link.
+   Restore a fixture into a private `PROGRAMDATA` for each run, next to a `qpm_storage.bin` whose
+   licence key is valid for this machine (it is not in the repository), and set
    `SASWB_QXCOM_ENDPOINT__DEV_TTYS2` so the demo dials the host:
 
    ```
    $env:PROGRAMDATA = 'C:\work\pd-run'
    $env:SASWB_QXCOM_ENDPOINT__DEV_TTYS2 = '127.0.0.1:9761'
+   sasctl nvram restore --fixture fixtures/nvram/golden.nvram.gz --nvram $env:PROGRAMDATA\quixant\launchpad\nvram.bin
    ```
 
    Never restore a fixture or a copy into `C:\ProgramData\quixant\launchpad\nvram.bin`: that file
@@ -154,7 +158,7 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    ```
    cd C:\work\QSP_DemoOpenGL-2.0.4.56\bin\SasWorkbenchPin\x64
    OpenGL_Game.exe
-   sasctl run tests/regression --tcp 127.0.0.1:9760 --address 0A --stimulus qpm --qpm-shm $env:PROGRAMDATA\shared_memory\lsm_QpmSharedMemory.shm --egm-resources .\Resources --egm-exe .\OpenGL_Game.exe --wait-for-machine 90s
+   sasctl run tests/regression --tcp 127.0.0.1:9760 --address 01 --stimulus qpm --qpm-shm $env:PROGRAMDATA\shared_memory\lsm_QpmSharedMemory.shm --egm-resources .\Resources --egm-exe .\OpenGL_Game.exe --wait-for-machine 90s
    ```
 
    `tools\qxcom-tcp\run-m0.ps1` is the M0 wire proof: it runs its own throwaway host on the same

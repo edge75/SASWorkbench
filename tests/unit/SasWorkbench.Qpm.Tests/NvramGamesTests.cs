@@ -1,7 +1,7 @@
 namespace SasWorkbench.Qpm.Tests;
 
 /// <summary>
-/// The games' enable records in a layout-19 memory, read and switched on from outside the machine.
+/// The games' enable records in a layout-19 or revision-21 memory, read and switched on from outside the machine.
 /// </summary>
 /// <remarks>
 /// QSP 2.3.6.32 keeps one enable record per denomination a game has had, and a denomination chosen in
@@ -50,7 +50,7 @@ public class NvramGamesTests
         [
             .. Enumerable.Range(0, 4).SelectMany(game =>
             {
-                int mask = NvramGames.FirstGameSlots + (game * NvramGames.GameStride) + 32 + 2;
+                int mask = NvramGames.MapFor(19).FirstGameSlots + (game * NvramGames.MapFor(19).GameStride) + 32 + 2;
                 return new[] { mask, mask + 1 };
             }),
         ];
@@ -69,10 +69,29 @@ public class NvramGamesTests
     {
         byte[] rebuilt = NvramGames.WithGamesEnabled(
             Load(Path.Combine(RepoRoot(), "fixtures", "nvram", "arrangement-19-as-saved", "golden.nvram.gz")));
-        byte[] committed = Load(Path.Combine(RepoRoot(), "fixtures", "nvram", "golden.nvram.gz"));
+        byte[] committed = Load(Path.Combine(RepoRoot(), "fixtures", "nvram", "arrangement-19", "golden.nvram.gz"));
 
         Assert.True(rebuilt.AsSpan().SequenceEqual(committed),
             "the committed golden memory is not the hand-configured one with its games switched on");
+    }
+
+    /// <summary>
+    /// Revision 21 was configured by hand on QSP v2.3.8.19 at a five-cent unit, with the 1c and 2c
+    /// slots of game 1 off and the 5c and 10c slots of game 2 on; long poll 56 reported one game.
+    /// </summary>
+    [Fact]
+    public void TheRevisionTwentyOneGoldenMemoryHasOnlyTheGameTheUnitCanPlaySwitchedOn()
+    {
+        byte[] memory = Load(Path.Combine(RepoRoot(), "fixtures", "nvram", "golden.nvram.gz"));
+
+        Assert.Equal(
+            [
+                new NvramGameSlot(1, 0, 1, false, false), new NvramGameSlot(1, 1, 2, false, false),
+                new NvramGameSlot(2, 0, 5, true, true), new NvramGameSlot(2, 1, 10, true, true),
+            ],
+            NvramGames.Read(memory));
+        Assert.True(NvramGames.WithGamesEnabled(memory).AsSpan(2, NvramConfiguration.BankBytes - 2)
+            .SequenceEqual(memory.AsSpan(2, NvramConfiguration.BankBytes - 2)));
     }
 
     [Fact]
@@ -89,8 +108,8 @@ public class NvramGamesTests
     [Fact]
     public void AGameRecordHoldingNoRealDenominationIsRefusedRatherThanWritten()
     {
-        byte[] memory = Load(Path.Combine(RepoRoot(), "fixtures", "nvram", "golden.nvram.gz"));
-        int slots = NvramGames.FirstGameSlots;
+        byte[] memory = Load(Path.Combine(RepoRoot(), "fixtures", "nvram", "arrangement-19", "golden.nvram.gz"));
+        int slots = NvramGames.MapFor(19).FirstGameSlots;
         memory[slots] = 7; // Seven cents has no code, so these are not a game's denominations.
         Reseal(memory);
 
