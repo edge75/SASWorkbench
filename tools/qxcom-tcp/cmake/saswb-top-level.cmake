@@ -30,6 +30,15 @@ if(NOT TARGET qxcom_static)
 	add_subdirectory("${SASWB_ROOT}/tools/qxcom-tcp" "${CMAKE_BINARY_DIR}/saswb-qxcom-tcp")
 endif()
 
+#	QSP v2.3.8.19 fetches libqxcom unconditionally and treats it as resolved only when libqxcom_static exists,
+#	so the transport answers to that name too and the pinned headers stand in for libqxcom's source directory.
+if(NOT TARGET libqxcom_static)
+	add_library(libqxcom_static ALIAS qxcom_static)
+endif()
+if(DEFINED SASWB_QXCOM_HEADER_DIR AND NOT DEFINED libqxcom_SOURCE_DIR)
+	cmake_path(GET SASWB_QXCOM_HEADER_DIR PARENT_PATH libqxcom_SOURCE_DIR)
+endif()
+
 #	Deferred to the end of the demo's directory, once QSP's resource copy and the demo exist to follow.
 function(saswb_enable_qsp_toggles)
 	foreach(needed qsp_resources OpenGL_Game)

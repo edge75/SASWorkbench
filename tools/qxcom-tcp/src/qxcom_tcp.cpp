@@ -16,6 +16,11 @@
 #include "libqxcom.h"
 #include "libqxcom_callbacks.h"
 
+//	libqxcom 5.0.1.1 renamed LIBQXCOM_VERSION to QXCOM_VERSION; accept either header.
+#if !defined(LIBQXCOM_VERSION) && defined(QXCOM_VERSION)
+#define LIBQXCOM_VERSION QXCOM_VERSION
+#endif
+
 namespace
 {
 

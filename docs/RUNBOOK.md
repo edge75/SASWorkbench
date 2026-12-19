@@ -85,16 +85,17 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    `C:\Progetti\QSP` or `C:\Progetti\qpm_simulator`, which other work moves between branches:
 
    ```
-   git -C C:/work/libsas-6.1.0.13 rev-parse HEAD
-   git -C C:/work/qsp-02ba5502 rev-parse HEAD
-   git -C C:/work/qpm_simulator-1877874 rev-parse HEAD
+   git -C C:/work/libsas-6.1.0.14 rev-parse HEAD
+   git -C C:/work/qsp-22816eff rev-parse HEAD
+   git -C C:/work/qpm_simulator-2.0.0.12 rev-parse HEAD
+   git -C C:/work/libqxcom-5.0.1.1 rev-parse HEAD
    ```
 
    They must equal the commits in `fixtures/pinned-versions.json` (libsas
-   `679987deb3291a59c78372dd253bc736937d2101`, tag `v6.1.0.13`; QSP
-   `02ba5502c04adcc210f8f167e530903540d7c2b6`, tag `v2.3.8.15`; qpm_simulator
-   `1877874b8541c57a59ef4c33ddde37e47282ff99`, one commit after `v2.0.0.11`), and the clones must
-   be clean.
+   `3a018fc409ea9410b5075e4d827a9150005411d2`, tag `v6.1.0.14`; QSP
+   `22816eff00615372591201ebdfb87e6843381af6`, tag `v2.3.8.19`; qpm_simulator
+   `f460229b5a0d5f16c35d014989f87765321bb11d`, tag `v2.0.0.12`; libqxcom
+   `5fbc027d865b1706968b413978278178360f88f0`, tag `v5.0.1.1`), and the clones must be clean.
    When libsas moves ahead, clone the new tag beside it, point the preset's
    `FETCHCONTENT_SOURCE_DIR_SAS` at the new clone, re-pin, and run
    `python tools/protogen/protogen.py --libsas C:/work/libsas-<version> --check`.
@@ -105,15 +106,17 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    held at the pinned tag, so the shared checkout at `C:\Progetti\QSP_DemoOpenGL` is never moved:
 
    ```
-   git clone --branch v2.0.4.51 https://github.com/quixantplc/QSP_DemoOpenGL C:\work\QSP_DemoOpenGL-2.0.4.51
-   cd C:\work\QSP_DemoOpenGL-2.0.4.51
+   git clone --branch v2.0.4.56 https://github.com/quixantplc/QSP_DemoOpenGL C:\work\QSP_DemoOpenGL-2.0.4.56
+   cd C:\work\QSP_DemoOpenGL-2.0.4.56
    cmake --preset SasWorkbenchPin
    cmake --build --preset SasWorkbenchPin
    ```
 
-   The demo v2.0.4.51 declares QSP v2.3.8.7, so the preset points `FETCHCONTENT_SOURCE_DIR_QSP` at
-   the QSP clone of step 1. QSP v2.3.8.15 declares libsas v6.1.0.13 and QPM2 v9.0.0.45; the preset
-   still points `FETCHCONTENT_SOURCE_DIR_SAS` at the libsas clone, and fetches QPM2 as declared.
+   The demo v2.0.4.56 declares QSP v2.3.8.19 itself; the preset still points
+   `FETCHCONTENT_SOURCE_DIR_QSP` at the QSP clone of step 1. QSP v2.3.8.19 declares libsas v6.1.0.14,
+   QPM2 v9.0.0.51 and libqxcom v5.0.1.1; the preset points `FETCHCONTENT_SOURCE_DIR_SAS` at the libsas
+   clone, fetches QPM2 as declared, and takes the libqxcom headers from the libqxcom clone through
+   `SASWB_QXCOM_HEADER_DIR`, because this repository's TCP transport stands in for the library.
    `SASWB_QPM_SIMULATOR_ROOT` points at the qpm_simulator clone of step 1, whose ticket encoder,
    barcode and wallet the substituted printer compiles in. The demo runs from `bin\SasWorkbenchPin\x64`.
    It must be built **Release**. A Debug build of the platform needs the `DEMO` licence feature on
@@ -126,7 +129,7 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
    and `the demo's configuration turns on Sas.AccountingDenomination.Enable`; without all three it
    is not this project's build.
 
-3. Give the demo a private memory. QSP v2.3.8.15 writes memory revision 21, and the committed
+3. Give the demo a private memory. QSP v2.3.8.19 writes memory revision 21, and the committed
    fixtures in `fixtures/nvram/` are layout 19 for the earlier pin: on them the machine raises
    `Memory Error`, polls at address 0 and never opens the SAS link. The pin was measured on a
    revision-21 memory configured by hand at the audit menu and kept outside the repository:
@@ -149,7 +152,7 @@ The demo EGM runs in another process and the SAS link is carried over a TCP sock
 4. Start the machine, which dials the host and keeps retrying, then point the host at it:
 
    ```
-   cd C:\work\QSP_DemoOpenGL-2.0.4.51\bin\SasWorkbenchPin\x64
+   cd C:\work\QSP_DemoOpenGL-2.0.4.56\bin\SasWorkbenchPin\x64
    OpenGL_Game.exe
    sasctl run tests/regression --tcp 127.0.0.1:9760 --address 0A --stimulus qpm --qpm-shm $env:PROGRAMDATA\shared_memory\lsm_QpmSharedMemory.shm --egm-resources .\Resources --egm-exe .\OpenGL_Game.exe --wait-for-machine 90s
    ```

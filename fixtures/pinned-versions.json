@@ -3,51 +3,59 @@
   "pinned": {
     "libsas": {
       "repository": "https://github.com/quixantplc/libsas",
-      "commit": "679987deb3291a59c78372dd253bc736937d2101",
+      "commit": "3a018fc409ea9410b5075e4d827a9150005411d2",
       "branch": "main",
-      "describedAs": "tag v6.1.0.13",
-      "pinnedOn": "2026-12-13",
-      "measured": "Measured on 2026-12-13 against the demo v2.0.4.51 built with QSP v2.3.8.15 and QPM2 v9.0.0.45, on a private copy of a hand-configured revision-21 memory, because no revision-21 reference memory exists yet. The regression tree gave 13 pass, 21 fail, 14 skip and 2 errors, and the M7 tree 136 pass, 32 fail (3 labelled a finding), 460 skip and 5 errors. Neither compares with the 19 pass, 17 fail, 14 skip measured at v5.4.6.26 on the layout-19 golden memory: nearly every failure follows from how this memory is configured, with asset 12345 instead of 1, accounting in cents (code $01) instead of five cents, two games with progressive group 1, every channel on port 1, no ticket printing or ticket in, and a hand pay left pending by an earlier case. Only 16.24 and 16.33 (the lock status), 3.6 (no chirp after a power cycle) and 5.16 (the host's date not applied) may come from the pin, and they are to be measured again on a revision-21 memory configured like the golden one. The libsas changes since v5.4.6.26 alter when long polls $09, $2D, $74 and $86 are answered and rename meters $D4 to $D9.",
-      "howItIsHeld": "QSP v2.3.8.15 declares libsas as FetchContent 'sas' at v6.1.0.13 itself. The preset SasWorkbenchPin in the demo clone at C:/work/QSP_DemoOpenGL-2.0.4.51 still points FETCHCONTENT_SOURCE_DIR_SAS at a clone held at this commit, C:/work/libsas-6.1.0.13, so the build never uses the checkout at C:/Progetti/libsas, which other work moves between branches.",
-      "verify": "git -C C:/work/libsas-6.1.0.13 rev-parse HEAD"
+      "describedAs": "tag v6.1.0.14",
+      "pinnedOn": "2026-12-18",
+      "measured": "Measured on 2026-12-19 against the demo v2.0.4.56 built with QSP v2.3.8.19, QPM2 v9.0.0.51 and libqxcom v5.0.1.1, on a private copy of the same hand-configured revision-21 memory used for the previous pin. The regression tree gave 13 pass, 21 fail, 14 skip and 2 errors, case for case the same as at v6.1.0.13. The M7 tree gave 135 pass, 33 fail (3 labelled a finding), 460 skip and 5 errors: 5.16 now passes, because the machine applies the host's date and time, and 3.5.1 and 4.4 failed on timing in the full run but passed twice each when run alone. 6.6.1 to 6.6.4 and 21.15.2 pass on the demo, so the library no longer shows those findings; the software machine still reproduces the earlier behaviour. Most failures still follow from how this memory is configured, as noted for the previous pin.",
+      "howItIsHeld": "QSP v2.3.8.19 declares libsas as FetchContent 'sas' at v6.1.0.14 itself. The preset SasWorkbenchPin in the demo clone at C:/work/QSP_DemoOpenGL-2.0.4.56 still points FETCHCONTENT_SOURCE_DIR_SAS at a clone held at this commit, C:/work/libsas-6.1.0.14, so the build never uses the checkout at C:/Progetti/libsas, which other work moves between branches.",
+      "verify": "git -C C:/work/libsas-6.1.0.14 rev-parse HEAD"
     },
     "qsp": {
       "repository": "https://github.com/quixantplc/QSP",
-      "tag": "v2.3.8.15",
-      "commit": "02ba5502c04adcc210f8f167e530903540d7c2b6",
-      "pinnedOn": "2026-12-13",
-      "howItIsHeld": "The demo v2.0.4.51 declares QSP v2.3.8.7, so the preset SasWorkbenchPin overrides it with FETCHCONTENT_SOURCE_DIR_QSP, pointing at a worktree held at this commit, C:/work/qsp-02ba5502.",
-      "verify": "git -C C:/work/qsp-02ba5502 rev-parse HEAD"
+      "tag": "v2.3.8.19",
+      "commit": "22816eff00615372591201ebdfb87e6843381af6",
+      "pinnedOn": "2026-12-18",
+      "howItIsHeld": "The demo v2.0.4.56 declares QSP v2.3.8.19 itself; the preset SasWorkbenchPin still points FETCHCONTENT_SOURCE_DIR_QSP at a clone held at this commit, C:/work/qsp-22816eff, so the build never uses the checkout at C:/Progetti/QSP.",
+      "verify": "git -C C:/work/qsp-22816eff rev-parse HEAD"
     },
     "demo": {
       "repository": "https://github.com/quixantplc/QSP_DemoOpenGL",
-      "tag": "v2.0.4.51",
-      "commit": "bf2009a81c09cceed89e08cabf634e6fc82c8110",
-      "pinnedOn": "2026-12-13",
-      "howItIsHeld": "A separate clone at C:/work/QSP_DemoOpenGL-2.0.4.51, so the shared checkout at C:/Progetti/QSP_DemoOpenGL is never moved. The gitignored preset SasWorkbenchPin lives in that clone and builds into bin/SasWorkbenchPin.",
-      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.51 rev-parse HEAD"
+      "tag": "v2.0.4.56",
+      "commit": "deea08f8e166adfdf617055f38bdfc811f9ddeab",
+      "pinnedOn": "2026-12-18",
+      "howItIsHeld": "A separate clone at C:/work/QSP_DemoOpenGL-2.0.4.56, so the shared checkout at C:/Progetti/QSP_DemoOpenGL is never moved. The gitignored preset SasWorkbenchPin lives in that clone and builds into bin/SasWorkbenchPin.",
+      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.56 rev-parse HEAD"
     },
     "qpm2": {
       "repository": "https://github.com/quixantplc/QPM2",
-      "tag": "v9.0.0.45",
-      "commit": "594474e848689d873602c8f91ded0d6cfe8b04c7",
-      "pinnedOn": "2026-12-13",
-      "howItIsHeld": "Declared by QSP v2.3.8.15 and fetched as released, so the preset does not override it.",
-      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.51/out/build/SasWorkbenchPin/_deps/qpm-src rev-parse HEAD"
+      "tag": "v9.0.0.51",
+      "commit": "1ac4f3137a3a32e4f0eafe57984ec96210bf96fc",
+      "pinnedOn": "2026-12-18",
+      "howItIsHeld": "Declared by QSP v2.3.8.19 and fetched as released, so the preset does not override it.",
+      "verify": "git -C C:/work/QSP_DemoOpenGL-2.0.4.56/out/build/SasWorkbenchPin/_deps/qpm-src rev-parse HEAD"
     },
     "qpmSimulator": {
       "repository": "https://github.com/quixantplc/qpm_simulator",
-      "tag": "v2.0.0.11-1-g1877874",
-      "commit": "1877874b8541c57a59ef4c33ddde37e47282ff99",
+      "tag": "v2.0.0.12",
+      "commit": "f460229b5a0d5f16c35d014989f87765321bb11d",
       "branch": "main",
-      "pinnedOn": "2026-12-13",
-      "howItIsHeld": "QSP v2.3.8.15 declares v2.0.0.10. SASWB_QPM_SIMULATOR_ROOT in the preset SasWorkbenchPin points at a clone held at this commit, C:/work/qpm_simulator-1877874, whose ticket encoder, barcode and wallet the substituted printer compiles in, so the build never uses the checkout at C:/Progetti/qpm_simulator.",
-      "verify": "git -C C:/work/qpm_simulator-1877874 rev-parse HEAD"
+      "pinnedOn": "2026-12-18",
+      "howItIsHeld": "QSP v2.3.8.19 declares v2.0.0.12. SASWB_QPM_SIMULATOR_ROOT in the preset SasWorkbenchPin points at a clone held at that tag, C:/work/qpm_simulator-2.0.0.12, whose ticket encoder, barcode and wallet the substituted printer compiles in, so the build never uses the checkout at C:/Progetti/qpm_simulator.",
+      "verify": "git -C C:/work/qpm_simulator-2.0.0.12 rev-parse HEAD"
+    },
+    "libqxcom": {
+      "repository": "https://github.com/quixantplc/libqxcom",
+      "tag": "v5.0.1.1",
+      "commit": "5fbc027d865b1706968b413978278178360f88f0",
+      "pinnedOn": "2026-12-18",
+      "howItIsHeld": "Declared by QSP v2.3.8.19. The build links this repository's TCP transport in its place, so only the headers are used, from a clone held at this tag, C:/work/libqxcom-5.0.1.1, named by SASWB_QXCOM_HEADER_DIR in the preset SasWorkbenchPin.",
+      "verify": "git -C C:/work/libqxcom-5.0.1.1 rev-parse HEAD"
     },
     "nvramArrangement": {
       "arrangement": 21,
       "fixtures": [],
-      "note": "QSP v2.3.8.15 writes NVRAM revision 21 and does not read the layout-19 fixtures, which stay with the earlier pin. No revision-21 fixture is committed yet: the measurement used a hand-configured revision-21 memory kept outside the repository, with asset 12345, AFT on, every channel on port 1 and address 10 ($0A), under a private ProgramData and never restored into the shared nvram.bin. A revision-21 reference memory configured like the golden one is planned."
+      "note": "QSP v2.3.8.19 writes NVRAM revision 21 and does not read the layout-19 fixtures, which stay with the earlier pin. No revision-21 fixture is committed yet: the measurement used a hand-configured revision-21 memory kept outside the repository, with asset 12345, AFT on, every channel on port 1 and address 10 ($0A), under a private ProgramData and never restored into the shared nvram.bin. A revision-21 reference memory configured like the golden one is planned."
     }
   }
 }
